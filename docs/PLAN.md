@@ -209,7 +209,7 @@ Dentro de un módulo las tareas son **secuenciales**. Se añaden agentes efímer
 | `lead` (esta sesión) | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `src/retail/config.py`, `src/retail/ports/`, `src/retail/domain/models.py`, `docs/`, `AGENTS.md` | X, Q |
 | `domain` | `src/retail/domain/` (salvo `models.py`), `tests/unit/` | D |
 | `dbt` | `dbt/`, `sql/`, `tests/parity/` (con `lead`) | W |
-| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/loader/`, `presentation/cli.py` | I |
+| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/loader/`, `presentation/pipeline.py` | I |
 | `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` | S |
 | `api` | `application/kpis/`, `infrastructure/snowflake/read/`, `presentation/api.py` | A |
 | `web` | `web/` | F |

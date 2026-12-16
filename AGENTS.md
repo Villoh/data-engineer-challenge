@@ -88,7 +88,7 @@ Ownership (touch only your paths; ask the lead for anything else):
 | `lead` | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `config.py`, `ports/`, `domain/models.py`, `docs/`, `AGENTS.md` |
 | `domain` | `domain/` (except `models.py`), `tests/unit/` |
 | `dbt` | `dbt/`, `sql/` |
-| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/loader/`, `presentation/cli.py` |
+| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/loader/`, `presentation/pipeline.py` |
 | `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` |
 | `api` | `application/kpis/`, `infrastructure/snowflake/read/`, `presentation/api.py` |
 | `web` | `web/` |

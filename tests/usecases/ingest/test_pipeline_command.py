@@ -9,8 +9,8 @@ import pytest
 
 from retail.config import ConfigError
 from retail.ports.source import SourceUnavailableError
-from retail.presentation.cli import Wiring, run
-from retail.presentation.main import build_parser
+from retail.presentation.cli import build_parser
+from retail.presentation.pipeline import Wiring, run
 from tests.usecases.ingest.world import Boom, World, d
 
 

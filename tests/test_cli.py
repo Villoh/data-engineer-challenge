@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from retail.presentation.main import build_parser, main
+from retail.presentation.cli import build_parser, main
 
 
 def test_backfill_parses_iso_dates():
