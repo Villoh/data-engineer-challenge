@@ -38,6 +38,10 @@ class WarehouseWriter(Protocol):
         """The newest run with status SUCCESS (by finished_at), or None. One cheap query."""
         ...
 
+    def close(self) -> None:
+        """Release the warehouse session(s). Idempotent; the writer reconnects lazily if used again."""
+        ...
+
     def loaded_exports(self) -> frozenset[tuple[str, str]]:
         """(SOURCE_FILE, SOURCE_SHA256) of every pos-b export already in bronze, one cheap query.
 
