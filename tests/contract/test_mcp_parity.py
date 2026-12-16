@@ -8,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft4Validator, FormatChecker
 from mcp import Client
-from retail.entrypoints.mcp import build_server
 
 from retail.application.kpis import KpiService
 from retail.entrypoints.api import create_app
+from retail.entrypoints.mcp import build_server
 from tests.application.kpis.fake_read_model import D1, FakeKpiReadModel, model_day
 from tests.contract.test_serving_api import SPEC, as_json_schema, resolve
 
