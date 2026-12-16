@@ -68,63 +68,31 @@ class HttpSourceClient:
         self._next_slot = 0.0
 
     def clock(self) -> SourceClock:
-        body = self._get_json("/v1/clock")
-        return SourceClock(
-            date.fromisoformat(body["as_of"]),
-            date.fromisoformat(body["period_start"]),
-            date.fromisoformat(body["period_end"]),
-        )
+        return self._get("/v1/clock", None, _clock)
 
     def list_exports(self, start: date, end: date) -> Sequence[ExportFile]:
-        body = self._get_json("/v1/exports", {"from": start.isoformat(), "to": end.isoformat()})
-        return [
-            ExportFile(
-                f["system"], date.fromisoformat(f["export_date"]), f["file"], f["records"], f["sha256"]
-            )
-            for f in body["files"]
-        ]
+        return self._get("/v1/exports", {"from": start.isoformat(), "to": end.isoformat()}, _exports)
 
     def download_export(self, export: ExportFile) -> bytes:
         for _ in range(2):  # one retry: a corrupted transfer is not worth more
-            data = self._get(f"/v1/exports/{export.system}/{export.file}").content
+            data = self._get(f"/v1/exports/{export.system}/{export.file}", None, _raw_bytes)
             if hashlib.sha256(data).hexdigest() == export.sha256.lower():
                 return data
             log.warning("export checksum mismatch file=%s", export.file)
         raise ChecksumMismatchError(f"{export.file}: sha256 differs from the published {export.sha256}")
 
     def store_snapshot(self, day: date) -> StoreSnapshot:
-        body = self._get_json("/v1/stores/snapshot", {"date": day.isoformat()})
-        stores = tuple(_store_record(s) for s in body["stores"])
-        return StoreSnapshot(date.fromisoformat(body["date"]), stores)
+        return self._get("/v1/stores/snapshot", {"date": day.isoformat()}, _snapshot)
 
     def fx_rates(self, start: date, end: date) -> Sequence[FxRate]:
-        body = self._get_json("/v1/fx-rates", {"from": start.isoformat(), "to": end.isoformat()})
-        return [
-            FxRate(date.fromisoformat(day["date"]), currency, Decimal(rate))
-            for day in body
-            for currency, rate in day["rates"].items()
-        ]
+        return self._get("/v1/fx-rates", {"from": start.isoformat(), "to": end.isoformat()}, _fx_rates)
 
     def control_totals(self, day: date) -> Sequence[ControlTotal]:
-        body = self._get_json("/v1/control-totals", {"date": day.isoformat()})
-        return [
-            ControlTotal(
-                s["store_code"],
-                date.fromisoformat(s["business_date"]),
-                s["currency"],
-                s["tickets"],
-                s["sales_units"],
-                Decimal(s["sales_net"]),
-                s["returns_units"],
-                Decimal(s["returns_net"]),
-            )
-            for s in body["stores"]
-        ]
+        return self._get("/v1/control-totals", {"date": day.isoformat()}, _control_totals)
 
-    def _get_json(self, path: str, params: dict[str, str] | None = None) -> Any:
-        return self._get(path, params).json()
-
-    def _get(self, path: str, params: dict[str, str] | None = None) -> httpx.Response:
+    def _get[T](self, path: str, params: dict[str, str] | None, parse: Callable[[httpx.Response], T]) -> T:
+        """GET with retries. `parse` turns the response into the result; a ValueError from it means the body
+        was not what a healthy source sends (e.g. a proxy's HTML page), which is retried like a 5xx."""
         for attempt in range(1, self._max_attempts + 1):
             self._wait_for_slot()
             retry_after: float | None = None
@@ -134,11 +102,15 @@ class HttpSourceClient:
                 failure = type(exc).__name__
             else:
                 if response.is_success:
-                    return response
-                if response.status_code != 429 and response.status_code < 500:
+                    try:
+                        return parse(response)
+                    except ValueError:
+                        failure = "body is not JSON"
+                elif response.status_code != 429 and response.status_code < 500:
                     raise _request_error(response)
-                failure = f"HTTP {response.status_code}"
-                retry_after = _retry_after(response)
+                else:
+                    failure = f"HTTP {response.status_code}"
+                    retry_after = _retry_after(response)
             if attempt < self._max_attempts:
                 delay = retry_after if retry_after is not None else self._backoff(attempt)
                 log.warning(
@@ -180,6 +152,73 @@ def _request_error(response: httpx.Response) -> SourceRequestError | NotPublishe
     if response.status_code == 404 and NOT_PUBLISHED.search(detail):
         return NotPublishedError(detail)
     return SourceRequestError(response.status_code, detail)
+
+
+def _raw_bytes(response: httpx.Response) -> bytes:
+    return response.content
+
+
+def _json_body[T](parse: Callable[[Any], T]) -> Callable[[httpx.Response], T]:
+    """Decode the JSON body, then parse it. A body of another shape is a request error: asking again would
+    not change it. A body that is not JSON at all stays a ValueError, which the caller retries."""
+
+    def parse_response(response: httpx.Response) -> T:
+        body = response.json()
+        try:
+            return parse(body)
+        except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+            raise SourceRequestError(response.status_code, f"unexpected response shape: {exc!r}") from exc
+
+    return parse_response
+
+
+@_json_body
+def _clock(body: Any) -> SourceClock:
+    return SourceClock(
+        date.fromisoformat(body["as_of"]),
+        date.fromisoformat(body["period_start"]),
+        date.fromisoformat(body["period_end"]),
+    )
+
+
+@_json_body
+def _exports(body: Any) -> list[ExportFile]:
+    return [
+        ExportFile(f["system"], date.fromisoformat(f["export_date"]), f["file"], f["records"], f["sha256"])
+        for f in body["files"]
+    ]
+
+
+@_json_body
+def _snapshot(body: Any) -> StoreSnapshot:
+    stores = tuple(_store_record(s) for s in body["stores"])
+    return StoreSnapshot(date.fromisoformat(body["date"]), stores)
+
+
+@_json_body
+def _fx_rates(body: Any) -> list[FxRate]:
+    return [
+        FxRate(date.fromisoformat(day["date"]), currency, Decimal(rate))
+        for day in body
+        for currency, rate in day["rates"].items()
+    ]
+
+
+@_json_body
+def _control_totals(body: Any) -> list[ControlTotal]:
+    return [
+        ControlTotal(
+            s["store_code"],
+            date.fromisoformat(s["business_date"]),
+            s["currency"],
+            s["tickets"],
+            s["sales_units"],
+            Decimal(s["sales_net"]),
+            s["returns_units"],
+            Decimal(s["returns_net"]),
+        )
+        for s in body["stores"]
+    ]
 
 
 def _store_record(raw: dict[str, str]) -> StoreRecord:
