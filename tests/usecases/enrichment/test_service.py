@@ -6,9 +6,9 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+
 from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.service import EnrichmentService
-
 from retail.domain.models import RejectReason
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions

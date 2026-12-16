@@ -9,9 +9,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import jsonschema
+
 from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.service import EnrichmentService
-
 from retail.domain.models import StoreRecord
 from retail.ports.source import SourceClock, SourceUnavailableError, StoreSnapshot
 from tests.fakes.bus import InMemoryBus

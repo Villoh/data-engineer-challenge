@@ -3,8 +3,8 @@
 from datetime import date
 
 import pytest
-from retail.application.enrichment.reference import ReferenceFeed
 
+from retail.application.enrichment.reference import ReferenceFeed
 from retail.ports.source import SourceUnavailableError
 from tests.usecases.enrichment.support import FakeTime, SpySource
 

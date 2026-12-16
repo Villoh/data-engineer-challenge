@@ -4,10 +4,10 @@ import signal
 import threading
 
 import pytest
+
 from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.service import EnrichmentService
 from retail.entrypoints.stream import serve, terminate_on_sigterm
-
 from retail.ports.events import PublishError
 from tests.fakes.bus import InMemoryBus
 from tests.unit.fixtures import ticket_message

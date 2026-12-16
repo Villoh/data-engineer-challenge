@@ -2,7 +2,6 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from retail.application.enrichment.message import encode_enriched
-
 from retail.domain.models import Channel, EnrichedLine, LineType
 from tests.usecases.enrichment.support import assert_conforms
 
