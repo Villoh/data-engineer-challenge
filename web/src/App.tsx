@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { Country } from "./api/client";
+import { ApiError, type Country } from "./api/client";
 import { useFreshness } from "./api/hooks";
 import { CountryPanel } from "./components/CountryPanel";
 import { Filters } from "./components/Filters";
+import { NoDataYet } from "./components/NoDataYet";
 import { FreshnessBadge } from "./components/FreshnessBadge";
 import { StorePanel } from "./components/StorePanel";
 import { TopProductsPanel } from "./components/TopProductsPanel";
@@ -36,6 +37,7 @@ function Dashboard({ lastBusinessDate }: { lastBusinessDate: string }) {
 
 export default function App() {
   const freshness = useFreshness();
+  const noDataYet = freshness.error instanceof ApiError && freshness.error.status === 503;
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -43,9 +45,12 @@ export default function App() {
           <h1 className="text-2xl font-semibold tracking-tight">Retail KPIs</h1>
           <p className="text-sm text-muted">Net sales, returns and best sellers by country and store</p>
         </div>
-        <FreshnessBadge />
+        {!noDataYet && <FreshnessBadge />}
       </header>
-      {freshness.data && <Dashboard lastBusinessDate={freshness.data.last_business_date} />}
+      <main>
+        {freshness.data && <Dashboard lastBusinessDate={freshness.data.last_business_date} />}
+        {noDataYet && <NoDataYet onCheckAgain={() => freshness.refetch()} />}
+      </main>
     </div>
   );
 }
