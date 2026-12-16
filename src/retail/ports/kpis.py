@@ -1,0 +1,59 @@
+"""Port: read model for the serving API. Reads gold aggregates; the API keeps them in memory."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class StoreInfo:
+    store_code: str
+    country_code: str
+    currency: str
+    region: str  # current region
+
+
+@dataclass(frozen=True, slots=True)
+class StoreDayAgg:
+    store_code: str
+    business_date: date
+    tickets: int  # tickets with at least one sale line
+    sales_units: int
+    sales_net_local: Decimal
+    sales_net_eur: Decimal
+    returns_units: int
+    returns_net_local: Decimal
+    returns_net_eur: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class ModelDayAgg:
+    country_code: str
+    model_code: str
+    model_name: str
+    family: str  # current family of the model
+    business_date: date
+    units: int
+    sales_net_eur: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Freshness:
+    last_business_date: date
+    loaded_at: datetime
+
+
+class KpiReadModel(Protocol):
+    def freshness(self) -> Freshness | None:
+        """Cheap marker (one row). None while nothing has been loaded."""
+        ...
+
+    def stores(self) -> Sequence[StoreInfo]: ...
+
+    def store_days(self) -> Sequence[StoreDayAgg]: ...
+
+    def model_days(self) -> Sequence[ModelDayAgg]: ...
