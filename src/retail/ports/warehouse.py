@@ -24,7 +24,7 @@ class PipelineRun:
 class WarehouseWriter(ABC):
     @abstractmethod
     def ensure_objects(self) -> None:
-        """Idempotent: schemas and bronze/audit tables (see docs/BRONZE.md)."""
+        """Idempotent: schemas and bronze/audit tables (see docs/referencia/bronze.md)."""
         ...
 
     @abstractmethod

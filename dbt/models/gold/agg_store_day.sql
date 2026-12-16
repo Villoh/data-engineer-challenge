@@ -1,4 +1,4 @@
--- docs/GOLD.md. One row per store and day with at least one sale or return line.
+-- docs/referencia/gold.md. One row per store and day with at least one sale or return line.
 -- Tickets count distinct tickets with a SALE line (confirmed against the control totals).
 select
     store_code,

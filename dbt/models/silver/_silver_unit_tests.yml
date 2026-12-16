@@ -277,7 +277,7 @@ unit_tests:
 
   - name: rejected_rows_counts_every_reason_without_losing_rows
     model: stg_rejected_rows
-    description: 'Message-level and line-level rejections from both POS and the catalog, with a ref like docs/BRONZE.md (topic:partition:offset or file:row)'
+    description: 'Message-level and line-level rejections from both POS and the catalog, with a ref like docs/referencia/bronze.md (topic:partition:offset or file:row)'
     given:
       - input: source('bronze', 'pos_a_messages')
         rows:

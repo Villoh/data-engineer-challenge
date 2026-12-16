@@ -1,6 +1,6 @@
 # API y dashboard
 
-La API sirve los KPIs desde memoria y el dashboard los muestra. Este documento describe los endpoints, el formato de error, cómo se recarga el dato y qué estados tiene cada vista. Los ejemplos son del conjunto de datos de ejemplo de los tests (`tests/application/kpis/fake_read_model.py`, fechas 2026-10-01 a 2026-10-04): no son datos de Snowflake. Contrato: [`contracts/serving-api.yaml`](../contracts/serving-api.yaml). Objetos que lee: [GOLD.md](GOLD.md). Cómo se mide el rendimiento: [VERIFICACION.md](VERIFICACION.md).
+La API sirve los KPIs desde memoria y el dashboard los muestra. Este documento describe los endpoints, el formato de error, cómo se recarga el dato y qué estados tiene cada vista. Los ejemplos son del conjunto de datos de ejemplo de los tests (`tests/application/kpis/fake_read_model.py`, fechas 2026-10-01 a 2026-10-04): no son datos de Snowflake. Contrato: [`contracts/serving-api.yaml`](../contracts/serving-api.yaml). Objetos que lee: [gold.md](referencia/gold.md). Cómo se mide el rendimiento: [verificacion.md](verificacion.md).
 
 ## Endpoints
 

@@ -23,7 +23,7 @@ flowchart LR
 1. Un **pipeline** que integre todos los datos del origen, HTTP y Kafka, en Snowflake con arquitectura **medallón** (bronze, silver y gold) y una capa gold modelada en **estrella**.
 2. La vista **`GOLD.V_SALES_LINES`** sobre tu gold. Es lo que leeremos para comprobar los datos.
 3. Un **procesamiento de eventos** que publique en el topic **`sales.enriched`** cada línea que llegue por Kafka, enriquecida, en menos de un minuto.
-4. Una **API** en `:5000` que cumpla [`contracts/serving-api.yaml`](contracts/serving-api.yaml).
+4. Una **API** en `:5000` que cumpla [`contracts/serving-api.yaml`](../../contracts/serving-api.yaml).
 5. Un **dashboard** en `:8080` que consuma tu API.
 6. Los comandos del **contrato de ejecución**, para que podamos ejecutarlo todo sin ti.
 
@@ -49,7 +49,7 @@ Stack recomendado: Python en el pipeline, en el procesamiento de eventos y en la
 
 ## El topic que publicas: `sales.enriched`
 
-- **Un mensaje por línea** de venta o devolución que llegue por `pos-a.tickets`, con los mismos campos que la vista (en minúsculas) y el instante de la venta en `event_ts`. El formato está en [`contracts/sales-enriched.schema.json`](contracts/sales-enriched.schema.json).
+- **Un mensaje por línea** de venta o devolución que llegue por `pos-a.tickets`, con los mismos campos que la vista (en minúsculas) y el instante de la venta en `event_ts`. El formato está en [`contracts/sales-enriched.schema.json`](../../contracts/sales-enriched.schema.json).
 - **Clave del mensaje:** `TICKET_ID-LINE_NO`. Si una línea cambia, publícala de nuevo con la misma clave: vale el último mensaje.
 - **Latencia:** cada línea tiene que estar publicada menos de un minuto después de que llegue su evento.
 
@@ -117,7 +117,7 @@ make mcp                          # (opcional) levanta tu servidor MCP en :7000 
 make stop                         # para todo lo anterior
 ```
 
-- **Conexión:** solo por variables de entorno (ver [`.env.example`](.env.example)), con autenticación por par de claves. La base de datos y el warehouse te llegan ya creados: `make deploy` crea dentro tus esquemas y objetos, y no puede requerir `ACCOUNTADMIN`.
+- **Conexión:** solo por variables de entorno (ver [`.env.example`](../../.env.example)), con autenticación por par de claves. La base de datos y el warehouse te llegan ya creados: `make deploy` crea dentro tus esquemas y objetos, y no puede requerir `ACCOUNTADMIN`.
 - **Origen y Kafka:** en la evaluación los levantamos nosotros y te pasamos `SOURCE_BASE_URL` y `KAFKA_BOOTSTRAP_SERVERS`. Si algo tuyo corre dentro de un contenedor, usa `SOURCE_BASE_URL_DOCKER` y `KAFKA_BOOTSTRAP_SERVERS_DOCKER`.
 - **Sin pasos manuales:** lo que no esté en el repo no existe para nosotros.
 

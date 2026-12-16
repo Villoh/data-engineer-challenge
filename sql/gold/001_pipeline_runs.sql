@@ -1,5 +1,5 @@
 -- Written by the Python runner, never by dbt: a model rebuild must not erase the audit trail.
--- Timestamps are naive and hold UTC (docs/GOLD.md).
+-- Timestamps are naive and hold UTC (docs/referencia/gold.md).
 CREATE TABLE IF NOT EXISTS PIPELINE_RUNS (
     RUN_ID STRING,
     KIND STRING,

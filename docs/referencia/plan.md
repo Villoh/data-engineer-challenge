@@ -1,7 +1,7 @@
 # Plan: Retail Sales Lakehouse
 
 Documento de trabajo. Fuente de verdad de decisiones, arquitectura y reparto de tareas entre agentes.
-Las convenciones operativas están en [`AGENTS.md`](../AGENTS.md).
+Las convenciones operativas están en [`AGENTS.md`](../../AGENTS.md).
 
 ## 0. Supuestos pendientes de confirmar
 
@@ -229,7 +229,7 @@ Reglas:
 
 ```sh
 hc run --bg --name domain --cwd ../data-engineer-challenge.wt/domain pi \
-  "Role: domain agent. Read AGENTS.md and docs/PLAN.md §1,§2,§7. Tasks: D1..D3. Scope: src/retail/domain/ and tests/unit/ only. TDD gate: send RED before implementing. No subagents. Report with: hc send $HC_TERMINAL_ID '<msg>'"
+  "Role: domain agent. Read AGENTS.md and docs/referencia/plan.md §1,§2,§7. Tasks: D1..D3. Scope: src/retail/domain/ and tests/unit/ only. TDD gate: send RED before implementing. No subagents. Report with: hc send $HC_TERMINAL_ID '<msg>'"
 hc wait --children any        # una espera por llamada
 hc run --bg --rm --no-notify --name build docker compose -f compose.app.yaml build   # comandos lentos fuera del turno
 ```
@@ -264,7 +264,7 @@ flowchart LR
 
 ### Fase 0: cimientos (lead, secuencial). **Completada**
 
-Entregado: `pyproject.toml` + `uv.lock`, `config.py`, `python -m retail`, `domain/models.py`, `ports/`, fakes compartidos (`tests/fakes/`), fixtures (`tests/fixtures/`), contrato de bronze (`docs/BRONZE.md`), 6 contratos de import-linter, hook `commit-msg`, `Dockerfile`, `compose.app.yaml` y Makefile. `make test` y `make dev-test` en verde. Detalles aprendidos: el Makefile del kit fijaba `/bin/bash` (no existe en NixOS; se quitó), y Docker crea un directorio si se monta una clave inexistente (guardia `check-key`).
+Entregado: `pyproject.toml` + `uv.lock`, `config.py`, `python -m retail`, `domain/models.py`, `ports/`, fakes compartidos (`tests/fakes/`), fixtures (`tests/fixtures/`), contrato de bronze (`docs/referencia/bronze.md`), 6 contratos de import-linter, hook `commit-msg`, `Dockerfile`, `compose.app.yaml` y Makefile. `make test` y `make dev-test` en verde. Detalles aprendidos: el Makefile del kit fijaba `/bin/bash` (no existe en NixOS; se quitó), y Docker crea un directorio si se monta una clave inexistente (guardia `check-key`).
 
 | ID | Tarea |
 |---|---|
@@ -302,7 +302,7 @@ Entregado: `pyproject.toml` + `uv.lock`, `config.py`, `python -m retail`, `domai
 | Q3 | Reconciliación: vista ↔ `sales.enriched`; gold ↔ control totals |
 | Q4 | `make load-test` (p95 < 300 ms) |
 | Q5 | `make selfcheck` y `make stop` limpio |
-| Q6 | Mover el enunciado a `docs/CHALLENGE.md` y escribir el `readme.md` propio |
+| Q6 | Mover el enunciado a `docs/enunciado/readme.md` y escribir el `readme.md` propio |
 
 ## 10. Riesgos
 

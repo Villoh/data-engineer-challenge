@@ -1,4 +1,4 @@
-"""Static checks of the idempotent DDL against the bronze contract (docs/BRONZE.md).
+"""Static checks of the idempotent DDL against the bronze contract (docs/referencia/bronze.md).
 
 No Snowflake needed: the statements are parsed as text. Run with `uv run pytest dbt/project_tests`.
 """

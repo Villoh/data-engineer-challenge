@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Qué hay en cada capa de Snowflake, cómo se relacionan las tablas de gold, qué contiene `GOLD.V_SALES_LINES` y qué reglas impuso el dato. Los contratos completos viven en [BRONZE.md](BRONZE.md), [GOLD.md](GOLD.md) y [DBT.md](DBT.md); aquí solo se resumen. Para ejecutarlo, [OPERACION.md](OPERACION.md); para ver cómo se comprueba, [VERIFICACION.md](VERIFICACION.md).
+Qué hay en cada capa de Snowflake, cómo se relacionan las tablas de gold, qué contiene `GOLD.V_SALES_LINES` y qué reglas impuso el dato. Los contratos completos viven en [bronze.md](referencia/bronze.md), [gold.md](referencia/gold.md) y [dbt.md](referencia/dbt.md); aquí solo se resumen. Para ejecutarlo, [operacion.md](operacion.md); para ver cómo se comprueba, [verificacion.md](verificacion.md).
 
 Los esquemas se llaman `<SNOWFLAKE_SCHEMA_PREFIX>BRONZE`, `SILVER` y `GOLD`; con el prefijo vacío son simplemente `BRONZE`, `SILVER` y `GOLD`. Una única macro (`dbt/macros/schema.sql`) calcula el nombre en dbt; `connection.py` lo hace en Python.
 
@@ -124,7 +124,7 @@ erDiagram
     }
 ```
 
-El grano de `fct_sales_line` es `(ticket_id, line_no)`; incluye pos-a y pos-b. Los objetos de serving (`AGG_STORE_DAY`, `AGG_MODEL_COUNTRY_DAY`, `V_STORE_CURRENT`, `PIPELINE_RUNS`) tienen nombres y columnas fijos en mayúsculas ([GOLD.md](GOLD.md)); los lee la API ([API-Y-DASHBOARD.md](API-Y-DASHBOARD.md)). Hay una fila por tienda y día (o país, modelo y día) solo donde hay actividad: la API rellena los días vacíos.
+El grano de `fct_sales_line` es `(ticket_id, line_no)`; incluye pos-a y pos-b. Los objetos de serving (`AGG_STORE_DAY`, `AGG_MODEL_COUNTRY_DAY`, `V_STORE_CURRENT`, `PIPELINE_RUNS`) tienen nombres y columnas fijos en mayúsculas ([gold.md](referencia/gold.md)); los lee la API ([api-y-dashboard.md](api-y-dashboard.md)). Hay una fila por tienda y día (o país, modelo y día) solo donde hay actividad: la API rellena los días vacíos.
 
 ### `GOLD.V_SALES_LINES`, columna a columna
 
@@ -153,13 +153,13 @@ Es una vista sobre `fct_sales_line` con exactamente las 14 columnas de `contract
 | `dim_product` | Eventos del catálogo ordenados por `(changed_at, seq)`; `seq` no es monótono con `changed_at`. Un `D` cierra la versión y no abre otra | La última con `valid_from <=` instante de la venta |
 | `fct_fx_rate` | Una fila por moneda y día natural con la última cotización publicada hasta ese día (EUR = 1) | La del día de negocio |
 
-La misma lógica existe dos veces, en SQL (`fct_sales_line.sql`) y en Python (`domain/stores.py`, `domain/products.py`, `domain/fx.py`), y `make reconcile` compara los dos resultados ([VERIFICACION.md](VERIFICACION.md)).
+La misma lógica existe dos veces, en SQL (`fct_sales_line.sql`) y en Python (`domain/stores.py`, `domain/products.py`, `domain/fx.py`), y `make reconcile` compara los dos resultados ([verificacion.md](verificacion.md)).
 
 **Venta antes de la primera versión.** Si no hay versión anterior a la venta, se toma la primera; tras un borrado, la última conocida. Solo se descarta lo que no tiene historia (un SKU nunca visto, una moneda sin cotización anterior al día).
 
 ## Reglas que impuso el dato
 
-Medidas sobre el dataset de desarrollo (`source-system/data`, 42 días: 2026-10-01 a 2026-11-11) con un script local que no toca ningún servicio. Las cifras marcadas "README" son las medidas del autor en [README.md](../README.md).
+Medidas sobre el dataset de desarrollo (`source-system/data`, 42 días: 2026-10-01 a 2026-11-11) con un script local que no toca ningún servicio. Las cifras marcadas "README" son las medidas del autor en [readme.md](../readme.md).
 
 | Regla | Evidencia | Dónde | Test |
 |---|---|---|---|
@@ -192,7 +192,7 @@ Ticket de pos-a del fixture `sale_saturday_mx` (sábado 2026-10-03, México): `n
 
 ### Lo que no se ha podido contrastar
 
-- Los importes en EUR no tienen referencia independiente: los totales de control están en moneda local ([DBT.md](DBT.md)).
+- Los importes en EUR no tienen referencia independiente: los totales de control están en moneda local ([dbt.md](referencia/dbt.md)).
 - Se asume que la zona horaria de una tienda no cambia; se toma del último snapshot.
 - En pos-b un duplicado no tiene versión: gana la última exportación y después la fila posterior.
 - El README cita 1.360 mensajes rechazados de `XX-TST-999`; en el fichero de eventos del dataset de desarrollo he contado 1.050. No he podido reconciliar la diferencia.

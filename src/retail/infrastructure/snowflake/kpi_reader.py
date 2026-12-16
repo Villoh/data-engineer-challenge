@@ -1,4 +1,4 @@
-"""KpiReadModel over the gold serving objects (docs/GOLD.md). The connection sets the schema."""
+"""KpiReadModel over the gold serving objects (docs/referencia/gold.md). The connection sets the schema."""
 
 from __future__ import annotations
 

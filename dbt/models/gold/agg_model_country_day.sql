@@ -1,4 +1,4 @@
--- docs/GOLD.md. Name and family are the current ones: the latest version over all SKUs of the model.
+-- docs/referencia/gold.md. Name and family are the current ones: the latest version over all SKUs of the model.
 with current_model as (
 
     select

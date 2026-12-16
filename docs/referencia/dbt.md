@@ -1,6 +1,6 @@
 # dbt: silver and gold
 
-Project in `dbt/` (profile `retail`, key-pair auth from the `SNOWFLAKE_*` environment, schema prefix from `SNOWFLAKE_SCHEMA_PREFIX`). Bronze is a dbt source (`models/sources.yml`), created by `sql/bronze/*.sql`; `GOLD.PIPELINE_RUNS` by `sql/gold/*.sql`. Contracts: `docs/BRONZE.md`, `docs/GOLD.md`, `contracts/contract.json`.
+Project in `dbt/` (profile `retail`, key-pair auth from the `SNOWFLAKE_*` environment, schema prefix from `SNOWFLAKE_SCHEMA_PREFIX`). Bronze is a dbt source (`models/sources.yml`), created by `sql/bronze/*.sql`; `GOLD.PIPELINE_RUNS` by `sql/gold/*.sql`. Contracts: `docs/referencia/bronze.md`, `docs/referencia/gold.md`, `contracts/contract.json`.
 
 Run from `dbt/` (it holds `profiles.yml`) or pass `--project-dir dbt --profiles-dir dbt`.
 
@@ -13,7 +13,7 @@ Run from `dbt/` (it holds `profiles.yml`) or pass `--project-dir dbt --profiles-
 | Unit tests | `dbt test --select test_type:unit` | Rules with mocked inputs, no real data needed |
 | Data tests | `dbt test --select test_type:data` | Keys, accepted values, relationships, accounting, contract and reconciliation |
 | Reconciliation by hand | `dbt show --select control_totals_diff` | Empty = gold agrees with `CONTROL_TOTALS`. Also `dbt test --select assert_gold_matches_control_totals --store-failures` |
-| Offline (no Snowflake) | `uv run pytest dbt/project_tests` | DDL against BRONZE.md, `dbt parse`, schema prefix, serving columns |
+| Offline (no Snowflake) | `uv run pytest dbt/project_tests` | DDL against bronze.md, `dbt parse`, schema prefix, serving columns |
 
 ## Models
 
@@ -32,9 +32,9 @@ Run from `dbt/` (it holds `profiles.yml`) or pass `--project-dir dbt --profiles-
 | gold | `fct_fx_rate` | table | One row per currency and calendar day, as-of rate, EUR = 1 |
 | gold | `fct_sales_line` | table | Grain `(ticket_id, line_no)`, pos-a + pos-b, enriched |
 | gold | `v_sales_lines` | view | `GOLD.V_SALES_LINES`, exactly the contract columns |
-| gold | `agg_store_day` | table | Serving, `docs/GOLD.md` |
-| gold | `agg_model_country_day` | table | Serving, `docs/GOLD.md` |
-| gold | `v_store_current` | view | Serving, `docs/GOLD.md` |
+| gold | `agg_store_day` | table | Serving, `docs/referencia/gold.md` |
+| gold | `agg_model_country_day` | table | Serving, `docs/referencia/gold.md` |
+| gold | `v_store_current` | view | Serving, `docs/referencia/gold.md` |
 
 Rules worth knowing:
 - **Late-arriving dimensions.** A sale is never dropped for a missing dimension row. The version applied is the latest one starting at or before the sale (instant for products, date for stores), or the first one if the sale predates them all. Only a SKU with no history at all, or a currency with no rate on or before the day, is excluded; `assert_no_line_lost_in_fct_sales_line` fails on any other loss.

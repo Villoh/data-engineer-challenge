@@ -1,6 +1,6 @@
 # Operación
 
-Requisitos, configuración, cada objetivo de `make` con su comportamiento exacto, el flujo de evaluación paso a paso y los fallos que de verdad ocurren. Para entender qué hace cada pieza, [ARQUITECTURA.md](ARQUITECTURA.md); para comprobar que los datos son correctos, [VERIFICACION.md](VERIFICACION.md).
+Requisitos, configuración, cada objetivo de `make` con su comportamiento exacto, el flujo de evaluación paso a paso y los fallos que de verdad ocurren. Para entender qué hace cada pieza, [arquitectura.md](arquitectura.md); para comprobar que los datos son correctos, [verificacion.md](verificacion.md).
 
 ## Requisitos
 
@@ -18,7 +18,7 @@ make source                       # origen en :3001 y Kafka en :19092
 
 ## Configuración
 
-Todas son variables de entorno y solo `src/retail/config.py` las lee (dbt lee las `SNOWFLAKE_*` desde su perfil, ver [ARQUITECTURA.md](ARQUITECTURA.md#cómo-se-hace-cumplir)). Cada comando construye solo los ajustes que usa.
+Todas son variables de entorno y solo `src/retail/config.py` las lee (dbt lee las `SNOWFLAKE_*` desde su perfil, ver [arquitectura.md](arquitectura.md#cómo-se-hace-cumplir)). Cada comando construye solo los ajustes que usa.
 
 | Variable | Obligatoria | Por defecto | La usan |
 |---|---|---|---|
@@ -97,7 +97,7 @@ done
 make reconcile
 ```
 
-Mover el reloj publica en Kafka lo que pasa a estar ocurrido; el `stream` lo enriquece en segundos y `run-day` lo integra en bronze. La API sirve los datos nuevos como mucho 30 s después de que termine `run-day` ([API-Y-DASHBOARD.md](API-Y-DASHBOARD.md#frescura)); el dashboard no se refresca solo: recarga la página.
+Mover el reloj publica en Kafka lo que pasa a estar ocurrido; el `stream` lo enriquece en segundos y `run-day` lo integra en bronze. La API sirve los datos nuevos como mucho 30 s después de que termine `run-day` ([api-y-dashboard.md](api-y-dashboard.md#frescura)); el dashboard no se refresca solo: recarga la página.
 
 ## Duraciones
 
@@ -150,10 +150,10 @@ Con el dataset de desarrollo, al publicarse todo el periodo se esperan 3 `NOT_A_
 | `stream failed: Kafka at localhost:19092 did not answer within 10s` | Desde un contenedor `localhost` es el propio contenedor | Definir `KAFKA_BOOTSTRAP_SERVERS_DOCKER=host.docker.internal:29092` (y `SOURCE_BASE_URL_DOCKER`) |
 | `backfill` o `run-day` se quedan sin mensajes y sin salir con Kafka inalcanzable | El consumidor reintenta en silencio y `caught_up()` nunca es verdadero (deducido del código, no reproducido) | Mismo arreglo; comprobar antes con `docker exec de-redpanda rpk cluster health` |
 | `run failed: /v1/...: HTTP 503 after 5 attempts` (código 1) | El origen falla ~2 % de las llamadas y limita a 20 req/s; se agotaron los reintentos | Repetir: la ejecución queda anotada como `FAILED` y la carga es idempotente |
-| `dbt run failed with exit code N:` seguido de las últimas 40 líneas | Error de SQL en un modelo o de conexión | Leer la cola; ejecutar `dbt` a mano según [DBT.md](DBT.md) |
+| `dbt run failed with exit code N:` seguido de las últimas 40 líneas | Error de SQL en un modelo o de conexión | Leer la cola; ejecutar `dbt` a mano según [dbt.md](referencia/dbt.md) |
 | La API contesta 503 `Read model unavailable` y `/health` va bien | Aún no hay una ejecución correcta, o `deploy` y la API usan prefijos distintos | Ejecutar `run-day`; usar el mismo `SNOWFLAKE_SCHEMA_PREFIX` en todos los comandos |
 | La API sirve datos viejos tras `run-day` | Sondeo cada 30 s por proceso | Esperar 30 s |
-| `PIPELINE_RUNS` creada antes con `TIMESTAMP_TZ` | `CREATE TABLE IF NOT EXISTS` no la altera ([DBT.md](DBT.md)) | `DROP TABLE` una vez y volver a ejecutar `deploy` |
+| `PIPELINE_RUNS` creada antes con `TIMESTAMP_TZ` | `CREATE TABLE IF NOT EXISTS` no la altera ([dbt.md](referencia/dbt.md)) | `DROP TABLE` una vez y volver a ejecutar `deploy` |
 | `make load-test` agota el tiempo contra `host.docker.internal:5000` | Cortafuegos del host del autor | Lanzar la misma imagen con `--network host` y `TARGET_URL=http://localhost:5000` |
 | `FutureWarning` y aviso de proxy en cada comando | El conector de Snowflake | Inocuo |
 

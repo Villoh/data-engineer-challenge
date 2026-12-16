@@ -157,7 +157,7 @@ models:
       - name: currency
       - name: net_amount_eur
   - name: agg_store_day
-    description: 'Serving table, docs/GOLD.md. Rows only where a SALE or RETURN line exists.'
+    description: 'Serving table, docs/referencia/gold.md. Rows only where a SALE or RETURN line exists.'
     data_tests:
       - unique_combination:
           arguments:
@@ -200,7 +200,7 @@ models:
         data_tests:
           - not_null
   - name: agg_model_country_day
-    description: 'Serving table, docs/GOLD.md. Family and name are the current ones.'
+    description: 'Serving table, docs/referencia/gold.md. Family and name are the current ones.'
     data_tests:
       - unique_combination:
           arguments:
@@ -235,7 +235,7 @@ models:
         data_tests:
           - not_null
   - name: v_store_current
-    description: 'Serving view, docs/GOLD.md. Latest version of each store.'
+    description: 'Serving view, docs/referencia/gold.md. Latest version of each store.'
     data_tests:
       - unique_combination:
           arguments:

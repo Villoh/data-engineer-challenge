@@ -8,7 +8,7 @@ The star schema itself (`dim_*`, `fct_*`, `V_SALES_LINES`) is dbt's business; on
 | `AGG_STORE_DAY` (table) | `STORE_CODE`, `BUSINESS_DATE` DATE, `TICKETS` NUMBER(18,0), `SALES_UNITS` NUMBER(18,0), `SALES_NET_LOCAL` NUMBER(18,2), `SALES_NET_EUR` NUMBER(18,2), `RETURNS_UNITS` NUMBER(18,0), `RETURNS_NET_LOCAL` NUMBER(18,2), `RETURNS_NET_EUR` NUMBER(18,2) | `StoreDayAgg` |
 | `AGG_MODEL_COUNTRY_DAY` (table) | `COUNTRY_CODE`, `MODEL_CODE`, `MODEL_NAME`, `FAMILY`, `BUSINESS_DATE` DATE, `UNITS` NUMBER(18,0), `SALES_NET_EUR` NUMBER(18,2) | `ModelDayAgg` |
 | `V_STORE_CURRENT` (view) | `STORE_CODE`, `COUNTRY_CODE`, `CURRENCY`, `REGION` | `StoreInfo` |
-| `PIPELINE_RUNS` (table, see BRONZE.md) | `RUN_ID`, `KIND`, `FROM_DATE`, `TO_DATE`, `LAST_BUSINESS_DATE`, `STARTED_AT`, `FINISHED_AT`, `STATUS` | `Freshness` |
+| `PIPELINE_RUNS` (table, see bronze.md) | `RUN_ID`, `KIND`, `FROM_DATE`, `TO_DATE`, `LAST_BUSINESS_DATE`, `STARTED_AT`, `FINISHED_AT`, `STATUS` | `Freshness` |
 
 Rules:
 - One row per (store, day) / (country, model, day) **only where there is activity** (a SALE or RETURN line). The API pads the missing days; `has_data` means "a row exists".

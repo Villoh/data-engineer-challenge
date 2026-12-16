@@ -1,4 +1,4 @@
-"""The serving objects declare exactly the columns of contracts/contract.json and docs/GOLD.md.
+"""The serving objects declare exactly the columns of contracts/contract.json and docs/referencia/gold.md.
 
 Offline: reads the parsed manifest. The same contract is checked against Snowflake by the dbt test
 assert_gold_serving_contract.

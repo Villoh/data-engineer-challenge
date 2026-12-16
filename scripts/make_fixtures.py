@@ -464,7 +464,7 @@ def main() -> None:
         "its file and a duplicated (ticket, line).",
         "",
     ]
-    (OUT / "README.md").write_text("\n".join(lines))
+    (OUT / "readme.md").write_text("\n".join(lines))
     print(
         f"{len(written)} ticket messages in {len(cases)} cases; {len(rows)} catalog messages; stores {len(stores_used)}; days {keep_days}"
     )

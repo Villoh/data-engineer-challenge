@@ -1,4 +1,4 @@
--- The serving objects must match docs/GOLD.md and contracts/contract.json exactly: name, position and,
+-- The serving objects must match docs/referencia/gold.md and contracts/contract.json exactly: name, position and,
 -- where the contract gives one, type. V_SALES_LINES has no types in the contract, only names and order.
 with expected (object_name, column_name, ordinal_position, data_type, numeric_precision, numeric_scale) as (
 

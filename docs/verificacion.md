@@ -1,6 +1,6 @@
 # Verificación
 
-Cómo se comprueba que el resultado es correcto, cómo reproducirlo y qué números se midieron. Al final, lo que no se ha verificado. Para ejecutar el sistema, [OPERACION.md](OPERACION.md); para las reglas que se comprueban, [MODELO-DE-DATOS.md](MODELO-DE-DATOS.md).
+Cómo se comprueba que el resultado es correcto, cómo reproducirlo y qué números se midieron. Al final, lo que no se ha verificado. Para ejecutar el sistema, [operacion.md](operacion.md); para las reglas que se comprueban, [modelo-de-datos.md](modelo-de-datos.md).
 
 ## Tests por nivel
 
@@ -13,7 +13,7 @@ Recuento con `uv run pytest --collect-only -q` en esta rama: **636 tests** se ej
 | Infraestructura | `tests/infrastructure/` | 106 | Adaptadores de Snowflake, Kafka, HTTP y dbt contra clientes falsos | Nada |
 | Contrato | `tests/contract/` | 46 | Cada respuesta de la API valida contra `contracts/serving-api.yaml`. El mensaje de `sales.enriched` valida contra su JSON Schema en `tests/application/enrichment/test_message.py` | Nada |
 | Arquitectura y utilidades | `tests/test_*.py` | 46 | `lint-imports`, herencia de puertos, CLI, configuración, fixtures, hook de commits | Nada |
-| dbt sin conexión | `dbt/project_tests/` | 19 | DDL contra BRONZE.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
+| dbt sin conexión | `dbt/project_tests/` | 19 | DDL contra bronze.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
 | Integración Snowflake | `tests/integration/snowflake/` | 7 | Cargador, idempotencia, 50.000 filas, `dbt run` en un esquema propio con sufijo aleatorio | Credenciales `SNOWFLAKE_*` |
 | Integración Kafka | `tests/integration/kafka/` | 3 | Publicar, consumir, confirmar y reanudar contra un Redpanda desechable | Docker |
 | dbt contra Snowflake | `dbt/` | 35 unitarios y 130 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
@@ -73,7 +73,7 @@ Para otra ventana, con `.env` cargado (`set -a; . ./.env; set +a`): `docker comp
 
 ## dbt
 
-Detalle en [DBT.md](DBT.md). Con las variables `SNOWFLAKE_*` cargadas (`set -a; . ./.env; set +a`) y desde la raíz del repositorio:
+Detalle en [dbt.md](referencia/dbt.md). Con las variables `SNOWFLAKE_*` cargadas (`set -a; . ./.env; set +a`) y desde la raíz del repositorio:
 
 ```bash
 uv run dbt test --project-dir dbt --profiles-dir dbt --select test_type:unit
@@ -90,7 +90,7 @@ Los tests de datos incluyen `assert_pos_a_messages_accounted`, `assert_pos_b_row
 
 ## Resultados medidos
 
-Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simulando al evaluador: `deploy`, `stream`, `backfill` 10-01..10-20 y `run-day` de cada día moviendo el reloj. Cifras del autor ([README](../README.md#verificación)):
+Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simulando al evaluador: `deploy`, `stream`, `backfill` 10-01..10-20 y `run-day` de cada día moviendo el reloj. Cifras del autor ([README](../readme.md#verificación)):
 
 | Comprobación | Resultado |
 |---|---|
@@ -101,7 +101,7 @@ Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simul
 | Tests del dashboard | 87 |
 | Tests de dbt contra Snowflake | 165 (35 unitarios y 130 de datos) |
 | k6, 840.000 filas sintéticas, 4 workers | p95 79 ms, 0 % de errores |
-| Conciliación de silver y `agg_store_day` en Python (DBT.md) | 1.608 tienda-día sin diferencias en unidades, neto local y devoluciones |
+| Conciliación de silver y `agg_store_day` en Python (dbt.md) | 1.608 tienda-día sin diferencias en unidades, neto local y devoluciones |
 
 Ejecutar el SQL en Snowflake encontró un fallo que ninguna prueba sin conexión veía: `last_value ... ignore nulls` sin ventana explícita abarca toda la partición y daba a cada día la última cotización. Está corregido en `fct_fx_rate.sql` (`rows between unbounded preceding and current row`) y fijado por `fx_rate_fills_weekends_as_of_and_runs_to_the_last_business_date`.
 
@@ -112,7 +112,7 @@ Ejecutar el SQL en Snowflake encontró un fallo que ninguna prueba sin conexión
 - **Importes en EUR:** los totales de control están en moneda local, así que no hay referencia independiente.
 - **`make load-test`** desde el contenedor hacia `host.docker.internal:5000` agotó el tiempo en la máquina del autor; se midió con `--network host`. En otra máquina puede comportarse distinto.
 - **Latencia de publicación de `sales.enriched`** (exigida: menos de un minuto): el repositorio no guarda una medida. El diseño la acota con ciclos de ~1 s, pero no está medida aquí.
-- **Formas reales de dato** listadas como abiertas en [DBT.md](DBT.md) (`try_to_number('1.0')` en cantidades, formatos de `exported_at`, fracciones en pos-b) y duplicados de pos-b con valores distintos: ese apartado se escribió con bronze vacío. El README informa de la ejecución completa, pero no he vuelto a comprobarlo.
+- **Formas reales de dato** listadas como abiertas en [dbt.md](referencia/dbt.md) (`try_to_number('1.0')` en cantidades, formatos de `exported_at`, fracciones en pos-b) y duplicados de pos-b con valores distintos: ese apartado se escribió con bronze vacío. El README informa de la ejecución completa, pero no he vuelto a comprobarlo.
 - **Días recientes.** Los últimos ~6 días pueden cambiar con líneas tardías; `reconcile` los marca como *settling* y no los juzga.
 - **Memoria del stream:** una entrada por línea vista y hasta 100.000 líneas pendientes; marcado con `# shortcut:` y no probado con meses de ejecución.
 - **Lo que no he ejecutado al escribir estos documentos:** `make test` en contenedor (sí `make dev-test`), los tests de integración de Snowflake y Kafka, los de dbt, los 87 del dashboard (necesitan Node) y cualquier comando contra Snowflake o el reloj del origen. Las cifras de esta sección que no son de la rama proceden del README.

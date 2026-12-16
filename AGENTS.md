@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Conventions for every agent and human working in this repo. Read this first, then `docs/PLAN.md`.
+Conventions for every agent and human working in this repo. Read this first, then `docs/referencia/plan.md`.
 
 ## Project
 
-Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, star schema) -> API -> dashboard, plus a streaming enrichment job publishing `sales.enriched`. The challenge statement is `readme.md`; the decisions, architecture and task split are in `docs/PLAN.md`.
+Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, star schema) -> API -> dashboard, plus a streaming enrichment job publishing `sales.enriched`. The challenge statement is `docs/enunciado/readme.md`; the decisions, architecture and task split are in `docs/referencia/plan.md`.
 
 ## Hard constraints
 
@@ -41,19 +41,19 @@ A port exists only if there is **external I/O and a test needs a fake**. Otherwi
 
 ### Domain rules that must not drift
 
-The full table is `docs/PLAN.md` section 1. Core rules:
+The full table is `docs/referencia/plan.md` section 1. Core rules:
 
 - Money and quantities are `Decimal`, never `float`. Round once per line: 2 decimals, `ROUND_HALF_UP`. Same rule in Python and SQL.
 - All timestamps are timezone-aware. `BUSINESS_DATE` is the `ts` date in the **store's** timezone (pos-b already gives local time).
 - Region, family and list price are the values **in force at the time of the sale** (SCD2). `net_amount_eur = net_local / rate`, rate as-of the business date (last published rate on or before it).
 - A line is keyed by (`ticket_id`, `line_no`). Highest `version` wins, ties by `exported_at`. Duplicates are dropped. `qty = 0` lines are excluded. Returns are positive with `LINE_TYPE=RETURN`.
-- A sale is never dropped because a dimension row arrived late: before the first version of a SKU or store use the first version, after a delete use the last known one (details in `docs/PLAN.md` section 1). Only an entity with no history at all is rejected.
+- A sale is never dropped because a dimension row arrived late: before the first version of a SKU or store use the first version, after a delete use the last known one (details in `docs/referencia/plan.md` section 1). Only an entity with no history at all is rejected.
 - Bad input (truncated JSON, heartbeats, unknown shape) is **rejected with a reason and counted**, never fatal to the batch.
 - Parse numbers by value (decimal comma or dot), not by store or date.
 
 ## TDD workflow
 
-1. **Red:** write the tests for the task from the contract (`contracts/`, `docs/PLAN.md`), run them, see them fail for the right reason. Commit `test(<scope>): ...`.
+1. **Red:** write the tests for the task from the contract (`contracts/`, `docs/referencia/plan.md`), run them, see them fail for the right reason. Commit `test(<scope>): ...`.
 2. **Gate:** send `RED` to the lead and wait for `GO`. Do not implement before it.
 3. **Green:** the smallest implementation that passes. Commit `feat|fix(<scope>): ...`. **A green commit must not edit the tests of its red commit.** If a test is wrong, send `QUESTION`, then fix it in its own `test(<scope>)` commit explaining why.
 4. **Refactor:** commit `refactor(<scope>): ...` with tests still green.

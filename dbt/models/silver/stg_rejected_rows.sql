@@ -1,4 +1,4 @@
--- Everything silver refuses, one row per rejected message, line or file row (ref as in docs/BRONZE.md).
+-- Everything silver refuses, one row per rejected message, line or file row (ref as in docs/referencia/bronze.md).
 -- Superseded versions and duplicates are not rejections: the latest one is kept.
 with pos_a_messages as (
 

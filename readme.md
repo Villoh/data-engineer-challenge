@@ -1,6 +1,6 @@
 # Retail Sales Lakehouse
 
-Solución a la prueba de Data Engineer (enunciado original en [`docs/CHALLENGE.md`](docs/CHALLENGE.md)).
+Solución a la prueba de Data Engineer (enunciado original en [`docs/enunciado/readme.md`](docs/enunciado/readme.md)).
 
 HTTP + Kafka → **Snowflake** (bronze / silver / gold en estrella) → **API** (`:5000`) → **dashboard** (`:8080`), más un job de streaming que publica cada línea enriquecida en `sales.enriched`.
 
@@ -99,10 +99,10 @@ Incrementalidad en silver/gold, un topic de rechazos, métricas (latencia de pub
 
 ## Uso de IA
 
-El proyecto se ha construido con asistentes de IA de principio a fin y esto es parte del método, no un detalle: un agente "lead" (diseño, contratos, revisión, integración y las pruebas contra Snowflake) y seis agentes por módulo (`domain`, `dbt`, `ingest`, `stream`, `api`, `web`) coordinados con herdr-core, cada uno en su `git worktree`. Los puertos y los modelos de dominio los publica el lead; el resto de agentes trabaja con TDD y puerta de revisión. Cada commit lleva los trailers `Task:` y `Agent:` (`git log --format='%h %s %(trailers:key=Agent,valueonly)'`). Convenciones en [`AGENTS.md`](AGENTS.md), plan y decisiones en [`docs/PLAN.md`](docs/PLAN.md).
+El proyecto se ha construido con asistentes de IA de principio a fin y esto es parte del método, no un detalle: un agente "lead" (diseño, contratos, revisión, integración y las pruebas contra Snowflake) y seis agentes por módulo (`domain`, `dbt`, `ingest`, `stream`, `api`, `web`) coordinados con herdr-core, cada uno en su `git worktree`. Los puertos y los modelos de dominio los publica el lead; el resto de agentes trabaja con TDD y puerta de revisión. Cada commit lleva los trailers `Task:` y `Agent:` (`git log --format='%h %s %(trailers:key=Agent,valueonly)'`). Convenciones en [`AGENTS.md`](AGENTS.md), plan y decisiones en [`docs/referencia/plan.md`](docs/referencia/plan.md).
 
-Documentación técnica adicional: [`docs/BRONZE.md`](docs/BRONZE.md), [`docs/GOLD.md`](docs/GOLD.md), [`docs/DBT.md`](docs/DBT.md).
+Documentación técnica adicional: [`docs/referencia/bronze.md`](docs/referencia/bronze.md), [`docs/referencia/gold.md`](docs/referencia/gold.md), [`docs/referencia/dbt.md`](docs/referencia/dbt.md).
 
 ## Documentación
 
-Índice en [`docs/README.md`](docs/README.md): [operación](docs/OPERACION.md), [arquitectura](docs/ARQUITECTURA.md), [modelo de datos](docs/MODELO-DE-DATOS.md), [verificación](docs/VERIFICACION.md) y [API y dashboard](docs/API-Y-DASHBOARD.md).
+Índice en [`docs/readme.md`](docs/readme.md): [operación](docs/operacion.md), [arquitectura](docs/arquitectura.md), [modelo de datos](docs/modelo-de-datos.md), [verificación](docs/verificacion.md) y [API y dashboard](docs/api-y-dashboard.md).
