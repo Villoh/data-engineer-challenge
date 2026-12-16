@@ -29,6 +29,7 @@ Shared by `dbt` (DDL in `sql/bronze/`, silver models) and `ingest` (loaders). Ow
 ## Semantic hypotheses (validate with control totals, W8)
 
 - `BUSINESS_DATE` of a pos-a line is the date of `ts` in the store's timezone; for pos-b it is the date of `LOCAL_DATETIME`.
+- **No sale is ever dropped for lack of a dimension row.** A line sold before the first catalog insert of its SKU (late-arriving dimension) takes the attributes of the first insert; a line sold after a delete takes the last known version; the same for stores before their first snapshot. Only a SKU or store with no history at all is excluded (and counted).
 - Store attributes (region) at the business date come from the daily snapshots; product attributes (family, list price) come from the catalog at the event instant.
 - `NET_AMOUNT_*` uses the source `net_amount` (already net of discount and tax). Lines with quantity 0 are excluded.
 - **pos-b swaps `GROSS_AMOUNT` and `NET_AMOUNT`** from the 2026-10-12 export (TPV v4.2). Detect it per row, never by date: if `GROSS_AMOUNT + TAX_AMOUNT = NET_AMOUNT` the columns are swapped and the real net is `GROSS_AMOUNT`. Bronze keeps the raw columns untouched; silver fixes it.

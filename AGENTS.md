@@ -45,6 +45,7 @@ The full table is `docs/PLAN.md` section 1. Core rules:
 - All timestamps are timezone-aware. `BUSINESS_DATE` is the `ts` date in the **store's** timezone (pos-b already gives local time).
 - Region, family and list price are the values **in force at the time of the sale** (SCD2). `net_amount_eur = net_local / rate`, rate as-of the business date (last published rate on or before it).
 - A line is keyed by (`ticket_id`, `line_no`). Highest `version` wins, ties by `exported_at`. Duplicates are dropped. `qty = 0` lines are excluded. Returns are positive with `LINE_TYPE=RETURN`.
+- A sale is never dropped because a dimension row arrived late: before the first version of a SKU or store use the first version, after a delete use the last known one (details in `docs/PLAN.md` section 1). Only an entity with no history at all is rejected.
 - Bad input (truncated JSON, heartbeats, unknown shape) is **rejected with a reason and counted**, never fatal to the batch.
 - Parse numbers by value (decimal comma or dot), not by store or date.
 
