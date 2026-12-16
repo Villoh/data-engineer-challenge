@@ -123,17 +123,20 @@ Rules:
 - Vite + TypeScript + React. Types are generated from `contracts/serving-api.yaml`; never hand-written or duplicated.
 - Only talks to `/v1/*` through one API client and hooks. Components are presentational.
 - Every view handles loading, error and empty (`has_data: false`). The API URL comes from config, never hardcoded.
+- `web/Dockerfile` is multi-stage: build with Node, serve with nginx on port 80 (compose maps it to :8080) and proxy `/api/` to `api:5000`. `web/` has no other tooling requirement on the host.
 
 ## API
 
 - No Snowflake query per request: serve from the in-memory read model, reloaded when `loaded_at` changes.
+- Expose `GET /health` (not in the OpenAPI). The compose healthcheck calls it, so `make api` returns control only when the API is ready.
 - Money as JSON numbers with 2 decimals. Errors as `application/problem+json`: 400 for invalid params (not FastAPI's default 422), 404 for unknown store.
 
 ## Commands
 
 ```sh
 make test            # unit + usecases + contract + lint-imports, in a container
-make dev-test        # same, with uv on the host
+make dev-test        # same, with uv on the host (also ruff)
+make hooks           # enable the commit-msg hook (once per clone; worktrees share it)
 make source          # source system + Kafka from the kit
 make deploy | stream | backfill FROM= TO= | run-day DATE= | api | web | stop
 make selfcheck | load-test
