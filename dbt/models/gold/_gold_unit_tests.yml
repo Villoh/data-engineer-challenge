@@ -1,0 +1,318 @@
+version: 2
+
+# Gold rules. They need Snowflake: build the models once with --empty so dbt can read column types.
+unit_tests:
+  - name: dim_store_opens_a_version_whenever_any_attribute_changes
+    model: dim_store
+    description: 'Daily snapshots become SCD2 versions by row hash; valid_to is exclusive and null means current'
+    given:
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-NORTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-02', store_code: 'ES-BCN-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-NORTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-03', store_code: 'ES-BCN-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-ESTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-04', store_code: 'ES-BCN-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-ESTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-05', store_code: 'ES-BCN-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN2', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-ESTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-04', store_code: 'ES-NEW-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-NORTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-01', store_code: 'ES-VLC-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-NORTE', format: 'STANDARD', opened_on: '2025-08-25'}
+          - {snapshot_date: '2026-10-02', store_code: 'ES-VLC-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-NORTE', format: 'OUTLET', opened_on: '2025-08-25'}
+    expect:
+      rows:
+        - {store_code: 'ES-BCN-001', valid_from: '2026-10-01', valid_to: '2026-10-03', region: 'IBERIA-NORTE', is_current: false}
+        - {store_code: 'ES-BCN-001', valid_from: '2026-10-03', valid_to: '2026-10-05', region: 'IBERIA-ESTE', city: 'BCN', is_current: false}
+        - {store_code: 'ES-BCN-001', valid_from: '2026-10-05', valid_to: null, region: 'IBERIA-ESTE', city: 'BCN2', is_current: true}
+        - {store_code: 'ES-NEW-001', valid_from: '2026-10-04', valid_to: null, is_current: true}
+        - {store_code: 'ES-VLC-001', valid_from: '2026-10-01', valid_to: '2026-10-02', format: 'STANDARD', is_current: false}
+        - {store_code: 'ES-VLC-001', valid_from: '2026-10-02', valid_to: null, format: 'OUTLET', is_current: true}
+
+  - name: dim_product_orders_events_by_changed_at_not_by_seq
+    model: dim_product
+    description: 'seq is not monotonic: an update with a lower seq but a later changed_at is still the later version'
+    given:
+      - input: ref('stg_catalog_changes')
+        rows:
+          - {seq: 9, op: 'I', changed_at: '2026-08-01 10:00:00', sku: 'A-1', model_code: 'A', model_name: 'VESTIDO SATINADA', family: 'VESTIDOS', list_price_eur: 49.95, status: 'ACTIVE'}
+          - {seq: 5, op: 'U', changed_at: '2026-08-02 10:00:00', sku: 'A-1', model_code: 'A', model_name: 'VESTIDO SATINADA', family: 'VESTIDOS', list_price_eur: 30, status: 'ACTIVE'}
+    expect:
+      rows:
+        - {sku: 'A-1', valid_from: '2026-08-01 10:00:00', valid_to: '2026-08-02 10:00:00', list_price_eur: 49.95, is_current: false}
+        - {sku: 'A-1', valid_from: '2026-08-02 10:00:00', valid_to: null, list_price_eur: 30, is_current: true}
+
+  - name: dim_product_delete_closes_the_version_and_keeps_the_history
+    model: dim_product
+    description: 'A delete ends the version in force and creates none; a later insert opens a new one'
+    given:
+      - input: ref('stg_catalog_changes')
+        rows:
+          - {seq: 1, op: 'I', changed_at: '2026-08-01 10:00:00', sku: 'B-1', model_code: 'B', model_name: 'VESTIDO SATINADA', family: 'VESTIDOS', list_price_eur: 49.95, status: 'ACTIVE'}
+          - {seq: 2, op: 'U', changed_at: '2026-08-02 10:00:00', sku: 'B-1', model_code: 'B', model_name: 'VESTIDO SATINADA', family: 'ABRIGOS', list_price_eur: 49.95, status: 'ACTIVE'}
+          - {seq: 3, op: 'D', changed_at: '2026-08-03 10:00:00', sku: 'B-1', model_code: null, model_name: null, family: null, list_price_eur: null, status: null}
+          - {seq: 4, op: 'I', changed_at: '2026-08-04 10:00:00', sku: 'B-1', model_code: 'B', model_name: 'VESTIDO SATINADA', family: 'CAMISAS', list_price_eur: 49.95, status: 'ACTIVE'}
+    expect:
+      rows:
+        - {sku: 'B-1', valid_from: '2026-08-01 10:00:00', valid_to: '2026-08-02 10:00:00', family: 'VESTIDOS'}
+        - {sku: 'B-1', valid_from: '2026-08-02 10:00:00', valid_to: '2026-08-03 10:00:00', family: 'ABRIGOS', is_current: false}
+        - {sku: 'B-1', valid_from: '2026-08-04 10:00:00', valid_to: null, family: 'CAMISAS', is_current: true}
+
+  - name: dim_product_drops_versions_that_last_zero_seconds
+    model: dim_product
+    description: 'Two events at the same instant: seq decides and only the last one is a version, so (sku, valid_from) stays unique'
+    given:
+      - input: ref('stg_catalog_changes')
+        rows:
+          - {seq: 1, op: 'I', changed_at: '2026-08-01 10:00:00', sku: 'C-1', model_code: 'C', model_name: 'VESTIDO SATINADA', family: 'VESTIDOS', list_price_eur: 10, status: 'ACTIVE'}
+          - {seq: 2, op: 'U', changed_at: '2026-08-01 10:00:00', sku: 'C-1', model_code: 'C', model_name: 'VESTIDO SATINADA', family: 'VESTIDOS', list_price_eur: 20, status: 'ACTIVE'}
+    expect:
+      rows:
+        - {sku: 'C-1', valid_from: '2026-08-01 10:00:00', valid_to: null, list_price_eur: 20}
+
+  - name: fx_rate_fills_weekends_as_of_and_runs_to_the_last_business_date
+    model: fct_fx_rate
+    description: 'One row per currency and day: last published rate on or before the day; EUR is 1; nothing before the first rate'
+    given:
+      - input: ref('stg_fx_rates')
+        rows:
+          - {rate_date: '2026-10-02', currency: 'GBP', units_per_eur: 0.86}
+          - {rate_date: '2026-10-05', currency: 'GBP', units_per_eur: 0.87}
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {business_date: '2026-10-01'}
+          - {business_date: '2026-10-06'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+    expect:
+      rows:
+        - {rate_date: '2026-10-01', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-02', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-03', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-04', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-05', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-06', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-02', currency: 'GBP', units_per_eur: 0.86, published_on: '2026-10-02'}
+        - {rate_date: '2026-10-03', currency: 'GBP', units_per_eur: 0.86, published_on: '2026-10-02'}
+        - {rate_date: '2026-10-04', currency: 'GBP', units_per_eur: 0.86, published_on: '2026-10-02'}
+        - {rate_date: '2026-10-05', currency: 'GBP', units_per_eur: 0.87, published_on: '2026-10-05'}
+        - {rate_date: '2026-10-06', currency: 'GBP', units_per_eur: 0.87, published_on: '2026-10-05'}
+
+  - name: fct_sales_line_converts_at_the_business_date_rate_and_rounds_half_up
+    model: fct_sales_line
+    description: 'EUR = net / rate of the business date (not of the UTC day), rounded once per line, half up; pos-a and pos-b are unioned'
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'A', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 0.05, currency: 'GBP', channel: 'STORE', event_ts_utc: '2026-10-20 23:30:00', business_date: '2026-10-21', source_system: 'pos-a'}
+          - {ticket_id: 'C', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 19.99, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows:
+          - {ticket_id: 'B', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'GBP', channel: 'STORE', event_ts_utc: '2026-10-22 08:00:00', business_date: '2026-10-22', source_system: 'pos-b'}
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'GBP', units_per_eur: 9}
+          - {rate_date: '2026-10-21', currency: 'GBP', units_per_eur: 2}
+          - {rate_date: '2026-10-22', currency: 'GBP', units_per_eur: 0.8677}
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+    expect:
+      rows:
+        - {line_key: 'A-1', ticket_id: 'A', net_amount_local: 0.05, net_amount_eur: 0.03, currency: 'GBP', source_system: 'pos-a'}
+        - {line_key: 'B-1', ticket_id: 'B', net_amount_local: 10, net_amount_eur: 11.52, source_system: 'pos-b'}
+        - {line_key: 'C-1', ticket_id: 'C', net_amount_eur: 19.99}
+
+  - name: fct_sales_line_takes_the_region_in_force_at_the_business_date
+    model: fct_sales_line
+    description: 'valid_to is exclusive: the day the region changes already belongs to the new one'
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'BEFORE', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-18', source_system: 'pos-a'}
+          - {ticket_id: 'AFTER', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-19', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: '2026-10-19'}
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-ESTE', country_code: 'ES', valid_from: '2026-10-19', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-18', currency: 'EUR', units_per_eur: 1}
+          - {rate_date: '2026-10-19', currency: 'EUR', units_per_eur: 1}
+    expect:
+      rows:
+        - {ticket_id: 'BEFORE', region: 'IBERIA-NORTE', country_code: 'ES'}
+        - {ticket_id: 'AFTER', region: 'IBERIA-ESTE', country_code: 'ES'}
+
+  - name: fct_sales_line_takes_family_and_price_in_force_at_the_sale_instant
+    model: fct_sales_line
+    description: 'Product versions are matched on the instant, not the day'
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'BEFORE', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-19 07:59:59', business_date: '2026-10-19', source_system: 'pos-a'}
+          - {ticket_id: 'AFTER', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-19 08:00:00', business_date: '2026-10-19', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: '2026-10-19 08:00:00'}
+          - {sku: 'S-1', model_code: 'M1', family: 'ABRIGOS', list_price_eur: 34.95, valid_from: '2026-10-19 08:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-19', currency: 'EUR', units_per_eur: 1}
+    expect:
+      rows:
+        - {ticket_id: 'BEFORE', family: 'VESTIDOS', list_price_eur: 49.95, model_code: 'M1'}
+        - {ticket_id: 'AFTER', family: 'ABRIGOS', list_price_eur: 34.95}
+
+  - name: fct_sales_line_never_drops_a_sale_for_a_late_arriving_product
+    model: fct_sales_line
+    description: 'Before the first insert the first version applies; after a delete the last known version applies'
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'EARLY', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'LATE-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-03 11:24:00', business_date: '2026-10-03', source_system: 'pos-a'}
+          - {ticket_id: 'DELETED', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'LATE-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-25 10:00:00', business_date: '2026-10-25', source_system: 'pos-a'}
+          - {ticket_id: 'LASTKNOWN', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'LATE-2', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-30 10:00:00', business_date: '2026-10-30', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'LATE-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 10, valid_from: '2026-10-04 05:25:00', valid_to: '2026-10-20 09:00:00'}
+          - {sku: 'LATE-2', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 10, valid_from: '2026-10-01 00:00:00', valid_to: '2026-10-10 00:00:00'}
+          - {sku: 'LATE-2', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 12, valid_from: '2026-10-10 00:00:00', valid_to: '2026-10-20 00:00:00'}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-03', currency: 'EUR', units_per_eur: 1}
+          - {rate_date: '2026-10-25', currency: 'EUR', units_per_eur: 1}
+          - {rate_date: '2026-10-30', currency: 'EUR', units_per_eur: 1}
+    expect:
+      rows:
+        - {ticket_id: 'EARLY', list_price_eur: 10}
+        - {ticket_id: 'DELETED', list_price_eur: 10}
+        - {ticket_id: 'LASTKNOWN', list_price_eur: 12}
+
+  - name: fct_sales_line_never_drops_a_sale_made_before_the_first_store_snapshot
+    model: fct_sales_line
+    description: 'Before the first version of the store, the first version applies (not the latest one)'
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'EARLY', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 10:00:00', business_date: '2026-10-01', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-SUR', country_code: 'ES', valid_from: '2026-10-05', valid_to: '2026-10-10'}
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-ESTE', country_code: 'ES', valid_from: '2026-10-10', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-01', currency: 'EUR', units_per_eur: 1}
+    expect:
+      rows:
+        - {ticket_id: 'EARLY', region: 'IBERIA-SUR'}
+
+  - name: fct_sales_line_excludes_only_lines_with_no_history_or_no_rate
+    model: fct_sales_line
+    description: 'The only exclusions: a SKU that never appeared in the catalog and a currency with no rate on or before the day'
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'OK', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+          - {ticket_id: 'NOSKU', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'NOHISTORY', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+          - {ticket_id: 'NORATE', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'USD', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+    expect:
+      rows:
+        - {ticket_id: 'OK'}
+
+  - name: v_sales_lines_exposes_the_contract_columns
+    model: v_sales_lines
+    description: 'Straight projection of fct_sales_line'
+    given:
+      - input: ref('fct_sales_line')
+        rows:
+          - {line_key: 'T1-1', ticket_id: 'T1', line_no: 1, line_type: 'RETURN', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'ONLINE', quantity: 2, net_amount_local: 10.5, currency: 'EUR', net_amount_eur: 10.5, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, line_type: 'RETURN', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', sku: 'S-1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'ONLINE', quantity: 2, net_amount_local: 10.5, currency: 'EUR', net_amount_eur: 10.5}
+
+  - name: agg_store_day_splits_sales_and_returns_and_counts_sale_tickets
+    model: agg_store_day
+    description: 'Tickets with at least one SALE line; returns are separate and positive; a day with only returns still has a row'
+    given:
+      - input: ref('fct_sales_line')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 1, net_amount_local: 10, net_amount_eur: 10}
+          - {ticket_id: 'T1', line_no: 2, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 2, net_amount_local: 20, net_amount_eur: 20.01}
+          - {ticket_id: 'T2', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 1, net_amount_local: 5, net_amount_eur: 5}
+          - {ticket_id: 'R1', line_no: 1, line_type: 'RETURN', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 1, net_amount_local: 7, net_amount_eur: 7}
+          - {ticket_id: 'R2', line_no: 1, line_type: 'RETURN', business_date: '2026-10-21', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 2, net_amount_local: 4, net_amount_eur: 4}
+          - {ticket_id: 'T3', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S2', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 1, net_amount_local: 8, net_amount_eur: 8}
+    expect:
+      rows:
+        - {store_code: 'S1', business_date: '2026-10-20', tickets: 2, sales_units: 4, sales_net_local: 35, sales_net_eur: 35.01, returns_units: 1, returns_net_local: 7, returns_net_eur: 7}
+        - {store_code: 'S1', business_date: '2026-10-21', tickets: 0, sales_units: 0, sales_net_local: 0, sales_net_eur: 0, returns_units: 2, returns_net_local: 4, returns_net_eur: 4}
+        - {store_code: 'S2', business_date: '2026-10-20', tickets: 1, sales_units: 1, sales_net_local: 8, sales_net_eur: 8, returns_units: 0, returns_net_local: 0, returns_net_eur: 0}
+
+  - name: agg_model_country_day_uses_the_current_family_and_name_of_the_model
+    model: agg_model_country_day
+    description: 'Sales only in units and EUR; family and name are the latest version over all SKUs of the model, not the one at sale time'
+    given:
+      - input: ref('fct_sales_line')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 2, net_amount_local: 10, net_amount_eur: 20}
+          - {ticket_id: 'T2', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-2', model_code: 'M1', quantity: 1, net_amount_local: 10, net_amount_eur: 10}
+          - {ticket_id: 'R1', line_no: 1, line_type: 'RETURN', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-1', model_code: 'M1', quantity: 1, net_amount_local: 10, net_amount_eur: 10}
+          - {ticket_id: 'T3', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'S1', country_code: 'FR', sku: 'S-1', model_code: 'M1', quantity: 1, net_amount_local: 10, net_amount_eur: 9}
+          - {ticket_id: 'R2', line_no: 1, line_type: 'RETURN', business_date: '2026-10-20', store_code: 'S1', country_code: 'ES', sku: 'S-9', model_code: 'M2', quantity: 1, net_amount_local: 10, net_amount_eur: 5}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: '2026-10-24 00:00:00', model_name: 'VESTIDO SATINADA'}
+          - {sku: 'S-1', model_code: 'M1', family: 'ABRIGOS', list_price_eur: 49.95, valid_from: '2026-10-24 00:00:00', valid_to: null, model_name: 'ABRIGO SATINADO'}
+          - {sku: 'S-2', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null, model_name: 'VESTIDO SATINADA'}
+          - {sku: 'S-9', model_code: 'M2', family: 'CAMISAS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null, model_name: 'CAMISA'}
+    expect:
+      rows:
+        - {country_code: 'ES', model_code: 'M1', model_name: 'ABRIGO SATINADO', family: 'ABRIGOS', business_date: '2026-10-20', units: 3, sales_net_eur: 30}
+        - {country_code: 'FR', model_code: 'M1', model_name: 'ABRIGO SATINADO', family: 'ABRIGOS', business_date: '2026-10-20', units: 1, sales_net_eur: 9}
+        - {country_code: 'ES', model_code: 'M2', model_name: 'CAMISA', family: 'CAMISAS', business_date: '2026-10-20', units: 0, sales_net_eur: 0}
+
+  - name: v_store_current_shows_the_latest_version_of_each_store
+    model: v_store_current
+    description: 'Current region, one row per store'
+    given:
+      - input: ref('dim_store')
+        rows:
+          - {is_current: false, currency: 'EUR', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: '2026-10-19'}
+          - {is_current: true, currency: 'EUR', store_code: 'ES-BCN-001', region: 'IBERIA-ESTE', country_code: 'ES', valid_from: '2026-10-19', valid_to: null}
+          - {is_current: true, currency: 'MXN', store_code: 'MX-MEX-001', region: 'MEXICO', country_code: 'MX', valid_from: '2026-10-01', valid_to: null}
+    expect:
+      rows:
+        - {store_code: 'ES-BCN-001', country_code: 'ES', currency: 'EUR', region: 'IBERIA-ESTE'}
+        - {store_code: 'MX-MEX-001', country_code: 'MX', currency: 'MXN', region: 'MEXICO'}

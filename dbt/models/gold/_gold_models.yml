@@ -1,0 +1,259 @@
+version: 2
+
+models:
+  - name: dim_store
+    description: 'SCD2 of the daily store snapshots. valid_from inclusive, valid_to exclusive, null = current.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [store_code, valid_from]
+    columns:
+      - name: store_code
+        data_tests:
+          - not_null
+      - name: valid_from
+        data_tests:
+          - not_null
+      - name: region
+        data_tests:
+          - not_null
+      - name: country_code
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: timezone
+        data_tests:
+          - not_null
+      - name: is_current
+        data_tests:
+          - not_null
+  - name: dim_product
+    description: 'SCD2 of the catalog per SKU, ordered by (changed_at, seq). A delete closes the version and creates none.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [sku, valid_from]
+    columns:
+      - name: sku
+        data_tests:
+          - not_null
+      - name: valid_from
+        data_tests:
+          - not_null
+      - name: model_code
+        data_tests:
+          - not_null
+      - name: family
+        data_tests:
+          - not_null
+      - name: list_price_eur
+        data_tests:
+          - not_null
+      - name: is_current
+        data_tests:
+          - not_null
+  - name: fct_fx_rate
+    description: 'One row per currency and calendar day with the as-of rate. EUR is 1.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [rate_date, currency]
+    columns:
+      - name: rate_date
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: units_per_eur
+        data_tests:
+          - not_null
+  - name: fct_sales_line
+    description: 'One row per sale or return line (grain ticket_id + line_no), enriched with the dimensions in force at the sale.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticket_id, line_no]
+    columns:
+      - name: line_key
+        data_tests:
+          - not_null
+      - name: ticket_id
+        data_tests:
+          - not_null
+      - name: line_no
+        data_tests:
+          - not_null
+      - name: line_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [SALE, RETURN]
+      - name: business_date
+        data_tests:
+          - not_null
+      - name: store_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_store')
+                field: store_code
+      - name: region
+        data_tests:
+          - not_null
+      - name: country_code
+        data_tests:
+          - not_null
+      - name: sku
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: sku
+      - name: family
+        data_tests:
+          - not_null
+      - name: list_price_eur
+        data_tests:
+          - not_null
+      - name: channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [STORE, ONLINE]
+      - name: quantity
+        data_tests:
+          - not_null
+      - name: net_amount_local
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: net_amount_eur
+        data_tests:
+          - not_null
+  - name: v_sales_lines
+    description: 'The view the evaluation reads. Names and order are the contract in contracts/contract.json.'
+    columns:
+      - name: ticket_id
+      - name: line_no
+      - name: line_type
+      - name: business_date
+      - name: store_code
+      - name: region
+      - name: sku
+      - name: family
+      - name: list_price_eur
+      - name: channel
+      - name: quantity
+      - name: net_amount_local
+      - name: currency
+      - name: net_amount_eur
+  - name: agg_store_day
+    description: 'Serving table, docs/GOLD.md. Rows only where a SALE or RETURN line exists.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [store_code, business_date]
+    columns:
+      - name: store_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: business_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: tickets
+        data_type: number(18,0)
+        data_tests:
+          - not_null
+      - name: sales_units
+        data_type: number(18,0)
+        data_tests:
+          - not_null
+      - name: sales_net_local
+        data_type: number(18,2)
+        data_tests:
+          - not_null
+      - name: sales_net_eur
+        data_type: number(18,2)
+        data_tests:
+          - not_null
+      - name: returns_units
+        data_type: number(18,0)
+        data_tests:
+          - not_null
+      - name: returns_net_local
+        data_type: number(18,2)
+        data_tests:
+          - not_null
+      - name: returns_net_eur
+        data_type: number(18,2)
+        data_tests:
+          - not_null
+  - name: agg_model_country_day
+    description: 'Serving table, docs/GOLD.md. Family and name are the current ones.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [country_code, model_code, business_date]
+    columns:
+      - name: country_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: model_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: model_name
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: family
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: business_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: units
+        data_type: number(18,0)
+        data_tests:
+          - not_null
+      - name: sales_net_eur
+        data_type: number(18,2)
+        data_tests:
+          - not_null
+  - name: v_store_current
+    description: 'Serving view, docs/GOLD.md. Latest version of each store.'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [store_code]
+    columns:
+      - name: store_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: country_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: currency
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: region
+        data_type: varchar
+        data_tests:
+          - not_null
