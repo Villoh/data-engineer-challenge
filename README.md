@@ -102,3 +102,7 @@ Incrementalidad en silver/gold, un topic de rechazos, métricas (latencia de pub
 El proyecto se ha construido con asistentes de IA de principio a fin y esto es parte del método, no un detalle: un agente "lead" (diseño, contratos, revisión, integración y las pruebas contra Snowflake) y seis agentes por módulo (`domain`, `dbt`, `ingest`, `stream`, `api`, `web`) coordinados con herdr-core, cada uno en su `git worktree`. Los puertos y los modelos de dominio los publica el lead; el resto de agentes trabaja con TDD y puerta de revisión. Cada commit lleva los trailers `Task:` y `Agent:` (`git log --format='%h %s %(trailers:key=Agent,valueonly)'`). Convenciones en [`AGENTS.md`](AGENTS.md), plan y decisiones en [`docs/PLAN.md`](docs/PLAN.md).
 
 Documentación técnica adicional: [`docs/BRONZE.md`](docs/BRONZE.md), [`docs/GOLD.md`](docs/GOLD.md), [`docs/DBT.md`](docs/DBT.md).
+
+## Documentación
+
+Índice en [`docs/README.md`](docs/README.md): [operación](docs/OPERACION.md), [arquitectura](docs/ARQUITECTURA.md), [modelo de datos](docs/MODELO-DE-DATOS.md), [verificación](docs/VERIFICACION.md) y [API y dashboard](docs/API-Y-DASHBOARD.md).
