@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import gzip
-import hashlib
-import json
 from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 
 from retail.application.ingest.source_loaders import (
     load_control_totals,
@@ -16,25 +12,10 @@ from retail.application.ingest.source_loaders import (
     load_pos_b_exports,
     load_store_snapshots,
 )
-from retail.domain.models import FxRate, StoreRecord
-from retail.ports.source import ControlTotal, ExportFile, NotPublishedError, StoreSnapshot
+from retail.ports.source import ControlTotal, ExportFile, NotPublishedError
 from tests.fakes.source import FakeSource
+from tests.usecases.ingest.helpers import FIXTURES, csv_lines, export, fixture_fx, fixture_snapshots
 from tests.usecases.ingest.memory_warehouse import InMemoryWarehouse
-
-FIXTURES = Path(__file__).parents[2] / "fixtures"
-
-
-def fixture_snapshots() -> dict[date, StoreSnapshot]:
-    snapshots = {}
-    for path in sorted((FIXTURES / "stores").glob("*.json")):
-        day = date.fromisoformat(path.stem)
-        stores = tuple(
-            StoreRecord(**{**raw, "opened_on": date.fromisoformat(raw["opened_on"])})
-            for raw in json.loads(path.read_text())
-        )
-        snapshots[day] = StoreSnapshot(day, stores)
-    return snapshots
-
 
 # --- store snapshots -----------------------------------------------------------------------------
 
@@ -77,14 +58,6 @@ def test_loading_snapshots_twice_inserts_nothing_the_second_time():
 
 
 # --- fx rates ------------------------------------------------------------------------------------
-
-
-def fixture_fx() -> list[FxRate]:
-    return [
-        FxRate(date.fromisoformat(day["date"]), currency, Decimal(rate))
-        for day in json.loads((FIXTURES / "fx_rates.json").read_text())
-        for currency, rate in day["rates"].items()
-    ]
 
 
 def test_published_fx_rates_are_loaded_as_decimals():
@@ -184,16 +157,6 @@ COLUMNS = {
     "TAX_AMOUNT",
     "CURRENCY",
 }
-
-
-def csv_lines(name: str) -> list[str]:
-    return (FIXTURES / "pos_b" / name).read_text().splitlines()
-
-
-def export(name: str, fixture: str, day: date) -> tuple[ExportFile, bytes]:
-    payload = gzip.compress((FIXTURES / "pos_b" / fixture).read_bytes())
-    records = len(csv_lines(fixture)) - 1
-    return ExportFile("pos-b", day, name, records, hashlib.sha256(payload).hexdigest()), payload
 
 
 def pos_b_source(*exports: tuple[ExportFile, bytes], as_of: date = date(2026, 11, 1)) -> FakeSource:

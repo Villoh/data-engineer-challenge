@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
-from pathlib import Path
 
 import pytest
 
@@ -12,20 +10,11 @@ from retail.application.ingest.kafka_loader import load_kafka_messages
 from retail.domain.models import RejectReason
 from retail.domain.pii import redact_pii
 from tests.fakes.bus import InMemoryBus
+from tests.usecases.ingest.helpers import envelopes, publish
 from tests.usecases.ingest.memory_warehouse import InMemoryWarehouse
 
-FIXTURES = Path(__file__).parents[2] / "fixtures"
 TICKETS, CATALOG = "pos-a.tickets", "catalog.products"
 GROUP = "ingest-test"
-
-
-def envelopes(path: str) -> list[dict]:
-    return [json.loads(line) for line in (FIXTURES / path).read_text().splitlines() if line.strip()]
-
-
-def publish(bus: InMemoryBus, topic: str, envelope: dict) -> None:
-    headers = {name: value.encode() for name, value in envelope["headers"].items()}
-    bus.publish(topic, envelope["key"], envelope["value"].encode(), headers)
 
 
 @pytest.fixture
