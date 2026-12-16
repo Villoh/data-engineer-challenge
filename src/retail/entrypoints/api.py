@@ -8,7 +8,6 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
-from http import HTTPStatus
 from typing import Annotated
 
 import uvicorn
@@ -17,7 +16,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound, responses
+from retail.application.kpis import KpiService, responses
+from retail.application.kpis.errors import BUSINESS_ERRORS, business_problem, invalid_request, problem
 from retail.application.kpis.responses import DEFAULT_TOP_LIMIT, MAX_TOP_LIMIT, Country
 from retail.config import SnowflakeSettings
 from retail.ports.reading import KpiReadModel
@@ -27,14 +27,8 @@ From = Annotated[date, Query(alias="from")]
 WORKERS = min(4, os.cpu_count() or 1)
 
 
-def _problem(status: int, detail: str, title: str | None = None) -> JSONResponse:
-    body = {
-        "type": "about:blank",
-        "title": title or HTTPStatus(status).phrase,
-        "status": status,
-        "detail": detail,
-    }
-    return JSONResponse(body, status_code=status, media_type="application/problem+json")
+def _problem(body: dict) -> JSONResponse:
+    return JSONResponse(body, status_code=body["status"], media_type="application/problem+json")
 
 
 def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
@@ -57,24 +51,17 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def _invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
-        detail = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
-        return _problem(400, detail)
+        return _problem(invalid_request(error.errors()))
 
-    @app.exception_handler(InvalidParams)
-    async def _invalid_params(_: Request, error: InvalidParams) -> JSONResponse:
-        return _problem(400, str(error))
+    async def _business_error(_: Request, error: Exception) -> JSONResponse:
+        return _problem(business_problem(error))
 
-    @app.exception_handler(StoreNotFound)
-    async def _store_not_found(_: Request, error: StoreNotFound) -> JSONResponse:
-        return _problem(404, str(error))
-
-    @app.exception_handler(ReadModelUnavailable)
-    async def _unavailable(_: Request, error: ReadModelUnavailable) -> JSONResponse:
-        return _problem(503, str(error), title="Read model unavailable")
+    for kind in BUSINESS_ERRORS:
+        app.add_exception_handler(kind, _business_error)
 
     @app.exception_handler(HTTPException)
     async def _http_error(_: Request, error: HTTPException) -> JSONResponse:
-        return _problem(error.status_code, str(error.detail))
+        return _problem(problem(error.status_code, str(error.detail)))
 
     @app.get("/health", include_in_schema=False)
     async def health() -> dict[str, str]:
