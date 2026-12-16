@@ -1,0 +1,17 @@
+const LOCALE = "en-GB";
+
+export const formatMoney = (amount: number, currency: string) =>
+  new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(amount);
+
+export const formatInt = (value: number) => new Intl.NumberFormat(LOCALE).format(value);
+
+// returns_rate is a ratio (0.0812) or null when there were no sales to divide by.
+export const formatRate = (rate: number | null) => (rate === null ? "n/a" : `${(rate * 100).toFixed(2)}%`);
+
+export const formatLoadedAt = (iso: string) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
+const SHORT_DATE = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "short", timeZone: "UTC" });
+export const formatShortDate = (date: string) => SHORT_DATE.format(new Date(date));
+
+export const formatCompact = (value: number) =>
+  new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }).format(value);
