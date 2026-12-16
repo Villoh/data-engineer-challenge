@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
 from typing import Protocol
 
+from retail.domain.models import ControlTotal as ControlTotal  # re-exported: the port returns it
 from retail.domain.models import FxRate, StoreRecord
 
 
@@ -55,18 +55,6 @@ class ExportFile:
 class StoreSnapshot:
     day: date
     stores: tuple[StoreRecord, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ControlTotal:
-    store_code: str
-    business_date: date
-    currency: str
-    tickets: int
-    sales_units: int
-    sales_net: Decimal
-    returns_units: int
-    returns_net: Decimal
 
 
 class SourceClient(Protocol):

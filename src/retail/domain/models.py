@@ -123,6 +123,20 @@ class FxRate:
 
 
 @dataclass(frozen=True, slots=True)
+class ControlTotal:
+    """Daily close-of-business totals of one store, published by a system independent of the POS."""
+
+    store_code: str
+    business_date: date
+    currency: str
+    tickets: int  # tickets with at least one SALE line
+    sales_units: int
+    sales_net: Decimal  # local currency
+    returns_units: int
+    returns_net: Decimal  # local currency, positive
+
+
+@dataclass(frozen=True, slots=True)
 class EnrichedLine:
     """Same fields as GOLD.V_SALES_LINES (lowercase) plus event_ts: the value of sales.enriched."""
 
