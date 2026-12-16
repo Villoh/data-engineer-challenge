@@ -151,6 +151,23 @@ def test_a_truncated_message_with_an_email_keeps_the_email_out_of_rejects(bus):
     assert not any("@" in str(v) for row in warehouse.rows("REJECTS") for v in row.values())
 
 
+def test_catalog_messages_the_parser_rejects_go_to_rejects_too(bus, catalog):
+    bus.publish(CATALOG, "X-1", b'{"seq":1,"op":"X","changed_at":"2026-10-01T00:00:00Z","sku":"X-1"}')
+    bus.publish(CATALOG, "X-2", b'{"seq":2,"op":"I","sku":"X-')
+    warehouse = InMemoryWarehouse()
+
+    load(bus, warehouse)
+
+    first, second = len(catalog), len(catalog) + 1
+    assert {
+        (r["SOURCE"], r["REF"], r["REASON"]) for r in warehouse.rows("REJECTS") if r["SOURCE"] == CATALOG
+    } == {
+        (CATALOG, f"{CATALOG}:0:{first}", RejectReason.INVALID_VALUE),
+        (CATALOG, f"{CATALOG}:0:{second}", RejectReason.MALFORMED_JSON),
+    }
+    assert len(warehouse.rows("CATALOG_MESSAGES")) == len(catalog) + 2
+
+
 # --- idempotency and commit order ----------------------------------------------------------------
 
 
