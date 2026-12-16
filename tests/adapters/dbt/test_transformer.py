@@ -1,0 +1,57 @@
+"""DbtTransformer with a fake dbt invocation: the command it builds and the error it raises."""
+
+from __future__ import annotations
+
+import subprocess
+
+import pytest
+
+from retail.adapters.dbt import DEFAULT_PROJECT_DIR, DbtRunError, DbtTransformer
+
+
+def completed(code: int, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(args=[], returncode=code, stdout=stdout, stderr=stderr)
+
+
+def test_build_runs_dbt_run_on_the_project_and_nothing_else(tmp_path):
+    calls: list[list[str]] = []
+
+    def fake_dbt(argv):
+        calls.append(argv)
+        return completed(0, "Completed successfully")
+
+    DbtTransformer(tmp_path, run=fake_dbt).build()
+
+    (argv,) = calls
+    assert argv[1] == "run"
+    assert argv[argv.index("--project-dir") + 1] == str(tmp_path)
+    assert argv[argv.index("--profiles-dir") + 1] == str(tmp_path)
+    assert not {"test", "build", "seed", "snapshot"} & set(argv)  # `dbt test` is run apart from the build
+
+
+def test_a_failing_run_raises_with_the_tail_of_the_output(tmp_path):
+    output = "\n".join(f"log line {i}" for i in range(300))
+
+    with pytest.raises(DbtRunError) as raised:
+        DbtTransformer(
+            tmp_path, run=lambda argv: completed(1, output, "Database Error in model stg_x")
+        ).build()
+
+    message = str(raised.value)
+    assert "exit code 1" in message
+    assert "log line 299" in message
+    assert "Database Error in model stg_x" in message
+    assert "log line 0\n" not in message  # only the tail, not 300 lines
+
+
+def test_a_missing_dbt_executable_is_reported_clearly(tmp_path):
+    def missing(argv):
+        raise FileNotFoundError(argv[0])
+
+    with pytest.raises(DbtRunError, match="dbt executable"):
+        DbtTransformer(tmp_path, run=missing).build()
+
+
+def test_the_default_project_is_the_dbt_directory_of_the_repository():
+    assert (DEFAULT_PROJECT_DIR / "dbt_project.yml").exists()
+    assert DbtTransformer().project_dir == DEFAULT_PROJECT_DIR

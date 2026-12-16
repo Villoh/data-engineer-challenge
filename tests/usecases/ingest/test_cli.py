@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from retail.config import ConfigError
@@ -76,6 +78,46 @@ def test_an_unexpected_error_surfaces_after_recording_the_failure_and_closing_th
 
     assert [r.status for r in world.warehouse.runs] == ["FAILED"]
     assert world.stream.closed
+
+
+SNOWFLAKE_ENV = {
+    "SNOWFLAKE_ACCOUNT": "acme-xy123",
+    "SNOWFLAKE_USER": "RETAIL",
+    "SNOWFLAKE_PRIVATE_KEY_PATH": "/run/secrets/key.p8",
+    "SNOWFLAKE_ROLE": "RETAIL_ROLE",
+    "SNOWFLAKE_WAREHOUSE": "RETAIL_WH",
+    "SNOWFLAKE_DATABASE": "RETAIL_DB",
+    "SNOWFLAKE_SCHEMA_PREFIX": "T_",
+}
+
+
+def clean_env(monkeypatch, **env: str) -> None:
+    for name in list(os.environ):
+        if name.startswith(("SNOWFLAKE_", "SOURCE_", "KAFKA_")):
+            monkeypatch.delenv(name)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+
+
+def test_the_default_wiring_deploys_with_only_the_snowflake_settings(world, monkeypatch):
+    clean_env(monkeypatch, **SNOWFLAKE_ENV)  # no source and no Kafka settings
+    seen = []
+    monkeypatch.setattr(
+        "retail.adapters.snowflake.loader.snowflake_warehouse",
+        lambda settings: seen.append(settings) or world.warehouse,
+    )
+    monkeypatch.setattr("retail.adapters.dbt.DbtTransformer", lambda: world.transformer)
+
+    assert run(parse("deploy")) == 0
+
+    assert world.steps() == ["ensure", "build"]
+    assert seen[0].schema_prefix == "T_"
+
+
+def test_the_default_wiring_reports_missing_snowflake_settings(monkeypatch):
+    clean_env(monkeypatch)
+
+    assert run(parse("deploy")) == 2
 
 
 def test_missing_configuration_exits_with_the_usage_code(world):
