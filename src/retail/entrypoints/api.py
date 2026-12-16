@@ -96,17 +96,18 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
     return app
 
 
-def _read_model_from_env() -> KpiReadModel:
+def read_model_from_env(query_tag: str = "retail-api") -> KpiReadModel:
+    """Shared with the MCP entrypoint: both serve the same gold aggregates."""
     # Imported here so that importing this module (and the tests of create_app) does not load the driver.
     from retail.infrastructure.snowflake.connection import connect
     from retail.infrastructure.snowflake.kpi_reader import SnowflakeKpiReadModel
 
     settings = SnowflakeSettings.from_env()
-    return SnowflakeKpiReadModel(lambda: connect(settings, schema="GOLD", query_tag="retail-api"))
+    return SnowflakeKpiReadModel(lambda: connect(settings, schema="GOLD", query_tag=query_tag))
 
 
 def app_from_env() -> FastAPI:
-    return create_app(_read_model_from_env())
+    return create_app(read_model_from_env())
 
 
 def run(_: argparse.Namespace) -> int:
