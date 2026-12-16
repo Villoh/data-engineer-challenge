@@ -1,6 +1,6 @@
 import pytest
 
-from retail.config import ConfigError, KafkaSettings, SnowflakeSettings, SourceSettings
+from retail.config import ConfigError, KafkaSettings, McpSettings, SnowflakeSettings, SourceSettings
 
 SF_ENV = {
     "SNOWFLAKE_ACCOUNT": "org-acc",
@@ -77,3 +77,13 @@ def test_the_rejected_topic_can_be_set_from_the_environment():
 def test_an_empty_rejected_topic_falls_back_to_the_default():
     env = {"KAFKA_BOOTSTRAP_SERVERS": "b:9092", "REJECTED_TOPIC": ""}
     assert KafkaSettings.from_env(env).rejected_topic == "sales.rejected"
+
+
+def test_mcp_allowed_hosts_default_to_none():
+    assert McpSettings.from_env({}).allowed_hosts == ()
+
+
+def test_mcp_allowed_hosts_is_a_comma_list_without_blanks():
+    env = {"MCP_ALLOWED_HOSTS": " mcp, grader.example ,,"}
+
+    assert McpSettings.from_env(env).allowed_hosts == ("mcp", "grader.example")
