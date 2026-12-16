@@ -82,8 +82,8 @@ PIPELINE_RUNS = {
     "FROM_DATE": "DATE",
     "TO_DATE": "DATE",
     "LAST_BUSINESS_DATE": "DATE",
-    "STARTED_AT": "TIMESTAMP",
-    "FINISHED_AT": "TIMESTAMP",
+    "STARTED_AT": "TIMESTAMP_NTZ",
+    "FINISHED_AT": "TIMESTAMP_NTZ",
     "STATUS": "STRING",
 }
 
@@ -110,10 +110,6 @@ def _tables(folder: str) -> dict[str, dict[str, str]]:
     return tables
 
 
-def _same_type(actual: str, expected: str) -> bool:
-    return actual == expected or (expected == "TIMESTAMP" and actual.startswith("TIMESTAMP"))
-
-
 @pytest.mark.parametrize("table", BRONZE)
 def test_bronze_table_matches_the_contract(table: str) -> None:
     columns = _tables("bronze")[table]
@@ -135,4 +131,4 @@ def test_bronze_load_timestamp_defaults_to_now() -> None:
 def test_gold_pipeline_runs_matches_the_contract() -> None:
     columns = _tables("gold")["PIPELINE_RUNS"]
     assert columns.keys() == PIPELINE_RUNS.keys()
-    assert all(_same_type(columns[c], t) for c, t in PIPELINE_RUNS.items())
+    assert columns == PIPELINE_RUNS
