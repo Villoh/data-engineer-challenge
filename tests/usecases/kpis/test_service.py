@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from retail.application.kpis import InvalidParams, KpiService, StoreNotFound
+from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound
 
 from tests.usecases.kpis.fake_read_model import (
     BCN,
@@ -204,6 +204,70 @@ class TestFreshness:
         freshness = loaded().freshness()
 
         assert (freshness.last_business_date, freshness.loaded_at) == (D2, LOADED_AT)
+
+
+def failed_first_load() -> tuple[FakeKpiReadModel, KpiService]:
+    read_model = FakeKpiReadModel()
+    read_model.error = ConnectionError("warehouse unreachable")
+    service = KpiService(read_model)
+    service.try_refresh()
+    return read_model, service
+
+
+class TestUnavailable:
+    @pytest.mark.parametrize(
+        "query",
+        [
+            lambda s: s.country_daily("ES", D1, D2),
+            lambda s: s.store_kpis("ES-MAD-001", D1, D2),
+            lambda s: s.top_products("ES", D1, D2, limit=5),
+            lambda s: s.stores(),
+            lambda s: s.freshness(),
+        ],
+    )
+    def test_nothing_ever_loaded_is_not_the_same_as_empty(self, query):
+        _, service = failed_first_load()
+
+        with pytest.raises(ReadModelUnavailable):
+            query(service)
+
+    def test_an_empty_warehouse_is_available_and_padded(self):
+        service = KpiService(FakeKpiReadModel(loaded_at=None))
+        service.try_refresh()
+
+        assert [d.has_data for d in service.country_daily("ES", D1, D2).days] == [False, False]
+
+    def test_the_next_successful_refresh_recovers(self):
+        read_model, service = failed_first_load()
+        read_model.error = None
+
+        service.try_refresh()
+
+        assert service.country_daily("ES", D1, D1).totals.tickets == 4
+
+    def test_a_failed_reload_keeps_serving_the_previous_snapshot(self):
+        read_model = FakeKpiReadModel()
+        service = KpiService(read_model)
+        service.try_refresh()
+        read_model.error = ConnectionError("warehouse unreachable")
+
+        service.try_refresh()
+
+        assert service.country_daily("ES", D1, D1).totals.tickets == 4
+
+    def test_try_refresh_logs_the_failure(self, caplog):
+        failed_first_load()
+
+        assert "warehouse unreachable" in caplog.text
+
+
+class TestUnknownStores:
+    def test_aggregates_of_unknown_stores_are_reported_in_a_warning(self, caplog):
+        rows = [store_day("XX-GHOST-001", D1, tickets=9)]
+
+        KpiService(FakeKpiReadModel(store_days=rows)).refresh()
+
+        assert "XX-GHOST-001" in caplog.text
 
 
 class TestRefresh:

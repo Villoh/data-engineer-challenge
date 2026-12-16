@@ -1,5 +1,6 @@
 """Every response is validated against the schemas of contracts/serving-api.yaml."""
 
+import inspect
 import time
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -269,3 +270,58 @@ class TestOperations:
                 time.sleep(0.01)
 
             assert client.get(url).json()["totals"]["tickets"] == 7
+
+    def test_poll_interval_defaults_to_30_seconds(self):
+        assert inspect.signature(create_app).parameters["poll_interval"].default == 30
+
+
+class TestFirstLoadFailed:
+    """`make api` may run before deploy or before any data: start anyway, never answer zeros."""
+
+    @pytest.fixture
+    def read_model(self):
+        read_model = FakeKpiReadModel()
+        read_model.error = ConnectionError("object does not exist")
+        return read_model
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            f"{DAILY}?country=ES&{PERIOD}",
+            f"/v1/stores/ES-MAD-001/kpis?{PERIOD}",
+            f"{TOP}?country=ES&{PERIOD}",
+            FRESHNESS,
+            "/v1/stores",
+        ],
+    )
+    def test_starts_and_answers_503_problem(self, read_model, url):
+        with TestClient(create_app(read_model, poll_interval=60)) as client:
+            assert client.get("/health").status_code == 200
+
+            response = client.get(url)
+
+        assert response.status_code == 503
+        assert response.headers["content-type"].startswith("application/problem+json")
+        assert response.json()["status"] == 503
+        assert "read model unavailable" in response.json()["title"].lower()
+
+    def test_bad_params_are_still_a_bad_request(self, read_model):
+        with TestClient(create_app(read_model, poll_interval=60)) as client:
+            assert client.get(f"{DAILY}?country=XX&{PERIOD}").status_code == 400
+
+    def test_the_poller_recovers_once_the_warehouse_answers(self, read_model):
+        with TestClient(create_app(read_model, poll_interval=0.01)) as client:
+            read_model.error = None
+            url = f"{DAILY}?country=ES&{PERIOD}"
+
+            deadline = time.monotonic() + 5
+            while client.get(url).status_code != 200 and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+            assert client.get(url).status_code == 200
+
+    def test_an_empty_warehouse_answers_zero_padded_200(self):
+        with TestClient(create_app(FakeKpiReadModel(loaded_at=None), poll_interval=60)) as client:
+            body = assert_conforms(client.get(f"{DAILY}?country=ES&{PERIOD}"), DAILY, 200)
+
+        assert [d["has_data"] for d in body["days"]] == [False] * 4

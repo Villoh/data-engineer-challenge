@@ -96,8 +96,11 @@ class FakeKpiReadModel:
         self.loaded_at = loaded_at
         self.last_business_date = last_business_date
         self.snapshot_reads = 0
+        self.error: Exception | None = None  # raised by every read, like an unreachable warehouse
 
     def freshness(self) -> Freshness | None:
+        if self.error:
+            raise self.error
         if self.loaded_at is None:
             return None
         return Freshness(self.last_business_date, self.loaded_at)
@@ -106,6 +109,8 @@ class FakeKpiReadModel:
         return self._stores
 
     def store_days(self) -> Sequence[StoreDayAgg]:
+        if self.error:
+            raise self.error
         self.snapshot_reads += 1
         return self._store_days
 
