@@ -20,7 +20,9 @@ def test_snowflake_reads_required_and_defaults_optional():
 
 
 def test_snowflake_empty_passphrase_is_none_and_prefix_is_read():
-    s = SnowflakeSettings.from_env({**SF_ENV, "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE": "", "SNOWFLAKE_SCHEMA_PREFIX": "DOMAIN_"})
+    s = SnowflakeSettings.from_env(
+        {**SF_ENV, "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE": "", "SNOWFLAKE_SCHEMA_PREFIX": "DOMAIN_"}
+    )
     assert s.private_key_passphrase is None
     assert s.schema_prefix == "DOMAIN_"
 
