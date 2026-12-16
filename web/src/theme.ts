@@ -31,6 +31,13 @@ export function applyThemePreference(preference: ThemePreference) {
   document
     .querySelector('meta[name="color-scheme"]')
     ?.setAttribute("content", preference === "system" ? "light dark" : preference);
+  // The browser bar colour: one meta per scheme, chosen by media query unless a theme is forced.
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    const scheme = meta.getAttribute("data-scheme");
+    const media =
+      preference === "system" ? `(prefers-color-scheme: ${scheme})` : scheme === preference ? "all" : "not all";
+    meta.setAttribute("media", media);
+  }
   storage((s) => {
     if (preference === "system") s.removeItem(THEME_STORAGE_KEY);
     else s.setItem(THEME_STORAGE_KEY, preference);

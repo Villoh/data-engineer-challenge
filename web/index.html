@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Net sales, returns and best sellers by country and store." />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" data-scheme="light" content="#f5f2ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" data-scheme="dark" content="#12110f" media="(prefers-color-scheme: dark)" />
     <script>
       // Applies the stored theme before the first paint (no flash). Same key and values as src/theme.ts.
       (function () {
@@ -14,6 +16,11 @@
           document.documentElement.setAttribute("data-theme", theme);
           var meta = document.querySelector('meta[name="color-scheme"]');
           if (meta) meta.setAttribute("content", theme);
+          var bars = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < bars.length; i++) {
+            var own = bars[i].getAttribute("data-scheme") === theme;
+            bars[i].setAttribute("media", own ? "all" : "not all");
+          }
         } catch (e) {
           // Storage blocked by the browser: follow the system theme.
         }
