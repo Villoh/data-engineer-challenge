@@ -161,18 +161,163 @@ def test_unusable_messages_are_counted_and_logged_with_reason_and_position_and_t
     assert pending(bus) == 0  # rejected messages are consumed, not retried forever
 
 
-def test_an_unknown_sku_is_rejected_with_its_reason_and_position(bus, caplog):
+# --- a sale is never dropped for a catalog row that arrives late ---
+
+
+def catalog_without(sku: str) -> list[str]:
+    return [raw for raw in catalog_messages() if json.loads(raw)["sku"] != sku]
+
+
+def catalog_of(sku: str) -> list[str]:
+    return [raw for raw in catalog_messages() if json.loads(raw)["sku"] == sku]
+
+
+LATE_SKU = "723088-802-S"  # the SKU of the sale_float ticket
+
+
+@pytest.fixture
+def late_bus() -> InMemoryBus:
+    """A bus whose catalog lacks LATE_SKU: its insert is published after the sale, as in the real source."""
+    bus = InMemoryBus()
+    publish_catalog(bus, catalog_without(LATE_SKU))
+    return bus
+
+
+def what_the_view_has() -> dict:
+    """The enriched line when the whole catalog is known: what the SQL side, which rebuilds, produces."""
+    bus = InMemoryBus()
+    publish_catalog(bus)
     service = started(bus)
-    publish_ticket(bus, ticket_with(sku="NO-SUCH-SKU"))
+    publish_ticket(bus, ticket_message("sale_float"))
+    service.step()
+    [(_, document)] = published(bus)
+    return document
+
+
+def test_a_ticket_whose_sku_has_no_catalog_row_yet_waits_instead_of_being_rejected(late_bus, caplog):
+    service = started(late_bus)
+    publish_ticket(late_bus, ticket_message("sale_float"))
 
     with caplog.at_level(logging.WARNING):
         service.step()
 
-    assert published(bus) == []
-    assert service.rejected == {RejectReason.UNKNOWN_PRODUCT: 1}
-    assert any(
-        "UNKNOWN_PRODUCT" in r.getMessage() and "pos-a.tickets:0:0" in r.getMessage() for r in caplog.records
-    )
+    assert published(late_bus) == []
+    assert service.rejected == {}
+    assert service.waiting_for_product == 1
+    assert pending(late_bus) == 1  # not committed past a line that is still owed
+    logged = [r.getMessage() for r in caplog.records]
+    assert any("product" in m and "lines=1" in m for m in logged)
+
+
+def test_the_line_is_published_once_its_catalog_insert_arrives_several_cycles_later(late_bus):
+    service = started(late_bus)
+    publish_ticket(late_bus, ticket_message("sale_float"))
+    for _ in range(3):
+        service.step()
+    assert published(late_bus) == []
+
+    publish_catalog(late_bus, catalog_of(LATE_SKU))
+    service.step()
+    service.step()
+
+    [(key, document)] = published(late_bus)
+    assert key == SALE_KEY
+    assert document == what_the_view_has()
+    assert service.waiting_for_product == 0
+    assert pending(late_bus) == 0
+
+
+def test_a_restart_while_the_line_waits_replays_it_and_publishes_it_once_the_sku_is_known(late_bus):
+    publish_ticket(late_bus, ticket_message("sale_float"))
+    started(late_bus).step()
+
+    restarted = started(late_bus)
+    restarted.step()
+    assert published(late_bus) == []
+    assert restarted.waiting_for_product == 1
+
+    publish_catalog(late_bus, catalog_of(LATE_SKU))
+    restarted.step()
+
+    [(_, document)] = published(late_bus)
+    assert document == what_the_view_has()
+
+
+def test_a_restart_after_the_catalog_row_arrived_enriches_the_replayed_line_at_once(late_bus):
+    publish_ticket(late_bus, ticket_message("sale_float"))
+    started(late_bus).step()
+    publish_catalog(late_bus, catalog_of(LATE_SKU))
+
+    restarted = started(late_bus)  # replays the whole catalog, the late row included
+    restarted.step()
+
+    [(_, document)] = published(late_bus)
+    assert document == what_the_view_has()
+    assert pending(late_bus) == 0
+
+
+def test_a_sku_that_never_arrives_does_not_delay_the_other_lines(late_bus, caplog):
+    service = started(late_bus)
+    publish_ticket(late_bus, ticket_message("sale_float"))  # waits
+    publish_ticket(late_bus, ticket_message("sale_with_customer"))
+    service.step()
+    publish_ticket(late_bus, ticket_message("sale_online"))
+
+    with caplog.at_level(logging.WARNING):
+        service.step()
+
+    keys = {key for key, _ in published(late_bus)}
+    assert SALE_KEY not in keys
+    assert len(keys) >= 2  # the two other tickets went out in their own cycle
+    assert service.waiting_for_product == 1
+    assert any("product" in r.getMessage() and "lines=1" in r.getMessage() for r in caplog.records)
+
+
+def test_a_line_that_does_not_fit_in_the_bounded_waiting_set_is_logged_and_recovered_by_a_restart(
+    late_bus, caplog
+):
+    service = make_service(late_bus, SpySource(), max_unsettled=1)
+    service.start()
+    publish_ticket(late_bus, ticket_message("sale_float"))
+    publish_ticket(late_bus, ticket_with(ticket_id="OTHER-1"))  # same unknown SKU, another ticket
+
+    with caplog.at_level(logging.WARNING):
+        service.step()
+    assert service.waiting_for_product == 1
+    assert any("full" in r.getMessage() for r in caplog.records)
+
+    publish_catalog(late_bus, catalog_of(LATE_SKU))
+    service.step()
+    assert len(published(late_bus)) == 1  # the tracked one only
+    assert pending(late_bus) == 2  # so the offsets do not move past the untracked one
+
+    started(late_bus).step()  # the restart replays both
+
+    assert set(late_bus.latest_by_key(ENRICHED)) == {SALE_KEY, "OTHER-1-1"}
+    assert pending(late_bus) == 0
+
+
+def test_a_store_whose_first_snapshot_comes_after_its_first_sale_is_still_enriched(bus):
+    time = FakeTime()
+    source = SpySource(as_of=date(2026, 10, 19), opened={"ES-BCN-001": date(2026, 10, 19)})
+    service = started(bus, source, time)
+    publish_ticket(bus, ticket_message("region_change_before"))  # sold on 10-18, the day before
+    service.step()
+
+    source.as_of = date(2026, 10, 21)  # the day of the first snapshot is published, and the day after it
+    time.advance(5)
+    service.step()
+
+    assert len(published(bus)) == 4
+    assert service.rejected == {}
+    assert pending(bus) == 0
+
+
+def test_an_unknown_store_is_still_rejected_for_good_once_its_day_is_published(bus):
+    service = started(bus)
+    publish_ticket(bus, ticket_with(store_code="XX-TST-999"))
+    service.step()
+    assert service.rejected == {RejectReason.UNKNOWN_STORE: 1}
     assert pending(bus) == 0
 
 

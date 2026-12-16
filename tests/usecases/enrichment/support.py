@@ -99,13 +99,16 @@ class SpySource(FakeSource):
         return super().fx_rates(start, end)
 
 
-def make_service(bus: InMemoryBus, source: SpySource, time: FakeTime | None = None) -> EnrichmentService:
+def make_service(
+    bus: InMemoryBus, source: SpySource, time: FakeTime | None = None, **options: int
+) -> EnrichmentService:
     reference = ReferenceFeed(source, now=time or FakeTime())
     return EnrichmentService(
         tickets=bus.consumer([TICKETS], GROUP),
         catalog=bus.consumer([CATALOG], CATALOG_GROUP),
         publisher=bus,
         reference=reference,
+        **options,
     )
 
 
