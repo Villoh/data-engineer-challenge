@@ -19,7 +19,7 @@ export function ThemeSwitcher() {
         <label
           key={value}
           title={label}
-          className="grid size-10 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-(--duration-fast) hover:text-fg has-checked:bg-surface has-checked:text-fg has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
+          className="relative grid size-10 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-(--duration-fast) hover:text-fg has-checked:bg-surface has-checked:text-fg has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
         >
           <input
             type="radio"
