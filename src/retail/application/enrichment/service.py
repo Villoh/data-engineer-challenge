@@ -157,7 +157,7 @@ class EnrichmentService:
         self._unsettled[(item.line.ticket_id, item.line.line_no)] = item
 
     def _is_settled(self, line: TicketLine) -> bool:
-        """Reference data exists for every day before as_of; a business date is within a day of the UTC date."""
+        """Reference data exists for days before as_of; a business date is within a day of the UTC date."""
         return line.event_ts.date() + timedelta(days=1) < self._reference.as_of
 
     def _publish(self, line: EnrichedLine) -> None:
