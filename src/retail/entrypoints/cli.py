@@ -34,7 +34,8 @@ def run(args: argparse.Namespace, *, wiring: Wiring | None = None) -> int:
 
     Any other error propagates (non-zero exit with its traceback) once the run is recorded as FAILED.
     """
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.getLogger("retail").setLevel(logging.INFO)  # the Snowflake driver logs every query at INFO
     try:
         _execute(args, wiring or _wiring_from_env())
     except ConfigError as error:
