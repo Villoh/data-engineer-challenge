@@ -14,7 +14,7 @@ from collections.abc import Iterator
 import pytest
 from confluent_kafka.admin import AdminClient, NewTopic
 
-from retail.adapters.kafka import kafka_publisher, kafka_stream
+from retail.adapters.kafka import check_broker, kafka_publisher, kafka_stream
 from retail.config import KafkaSettings
 from retail.ports.events import EventStream, Message
 
@@ -93,6 +93,10 @@ def _read(stream: EventStream, count: int, timeout_s: float = 30.0) -> list[Mess
 
 def _values(messages: list[Message]) -> list[bytes | None]:
     return sorted(m.value for m in messages)
+
+
+def test_a_running_broker_passes_the_startup_check(settings: KafkaSettings):
+    check_broker(settings, timeout_s=10.0)
 
 
 def test_a_new_consumer_of_the_same_group_resumes_after_the_commit(settings: KafkaSettings, topic: str):
