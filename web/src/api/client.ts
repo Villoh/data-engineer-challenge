@@ -5,6 +5,7 @@ import type { StoreList } from "./stores";
 type Schemas = components["schemas"];
 
 export type Country = components["parameters"]["Country"];
+export const COUNTRIES: Country[] = ["ES", "FR", "MX", "PT", "GB"];
 export type CountryDailyKpis = Schemas["CountryDailyKpis"];
 export type CountryDay = Schemas["CountryDay"];
 export type StoreKpis = Schemas["StoreKpis"];
