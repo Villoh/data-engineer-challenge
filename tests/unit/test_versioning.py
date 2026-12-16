@@ -3,7 +3,6 @@ from decimal import Decimal
 
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
-
 from tests.unit.fixtures import make_line, ticket_messages
 
 

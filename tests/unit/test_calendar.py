@@ -1,9 +1,9 @@
 from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
+
 from retail.domain.calendar import business_date
 from retail.domain.tickets import parse_ticket
-
 from tests.unit.fixtures import store_timezone, ticket_message
 
 

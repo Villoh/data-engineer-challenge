@@ -3,9 +3,8 @@ from decimal import Decimal
 
 from retail.domain.calendar import business_date
 from retail.domain.fx import rate_as_of
-from retail.domain.tickets import parse_ticket
-
 from retail.domain.models import FxRate
+from retail.domain.tickets import parse_ticket
 from tests.unit.fixtures import fx_rates, store_timezone, ticket_message
 
 FRIDAY, MONDAY = date(2026, 10, 2), date(2026, 10, 5)
