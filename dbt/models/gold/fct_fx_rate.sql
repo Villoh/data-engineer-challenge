@@ -58,11 +58,15 @@ as_of as (
         currency,
         iff(
             currency = 'EUR', 1,
-            last_value(published_rate) ignore nulls over (partition by currency order by rate_date)
+            last_value(published_rate) ignore nulls over (
+                partition by currency order by rate_date rows between unbounded preceding and current row
+            )
         ) as units_per_eur,
         iff(
             currency = 'EUR', rate_date,
-            last_value(published_date) ignore nulls over (partition by currency order by rate_date)
+            last_value(published_date) ignore nulls over (
+                partition by currency order by rate_date rows between unbounded preceding and current row
+            )
         ) as published_on
     from published
 
