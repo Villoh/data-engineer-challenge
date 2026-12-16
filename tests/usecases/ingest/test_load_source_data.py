@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
@@ -269,3 +270,48 @@ def test_an_export_that_is_not_published_yet_is_skipped_and_the_rest_still_load(
     load_pos_b_exports(source, warehouse, date(2026, 10, 1), date(2026, 10, 31))
 
     assert {row["SOURCE_FILE"] for row in warehouse.rows("POS_B_LINES")} == {"2026-10-06.csv.gz"}
+
+
+class CountingSource(FakeSource):
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.downloads: list[str] = []
+
+    def download_export(self, export: ExportFile) -> bytes:
+        self.downloads.append(export.file)
+        return super().download_export(export)
+
+
+def counting_source(*exports: tuple[ExportFile, bytes]) -> CountingSource:
+    return CountingSource(
+        as_of=date(2026, 11, 1),
+        exports=[e for e, _ in exports],
+        export_payloads={e.file: payload for e, payload in exports},
+    )
+
+
+def test_a_file_already_in_bronze_is_not_downloaded_again():
+    before = export("2026-10-06.csv.gz", "export_before_v42.csv", date(2026, 10, 6))
+    after = export("2026-10-14.csv.gz", "export_after_v42.csv", date(2026, 10, 14))
+    warehouse = InMemoryWarehouse()
+    load_pos_b_exports(counting_source(before), warehouse, date(2026, 10, 1), date(2026, 10, 31))
+
+    source = counting_source(before, after)
+    inserted = load_pos_b_exports(source, warehouse, date(2026, 10, 1), date(2026, 10, 31))
+
+    assert source.downloads == ["2026-10-14.csv.gz"]
+    assert inserted == after[0].records
+
+
+def test_a_file_published_again_with_another_sha_is_ignored_with_a_warning(caplog):
+    before = export("2026-10-06.csv.gz", "export_before_v42.csv", date(2026, 10, 6))
+    warehouse = InMemoryWarehouse()
+    load_pos_b_exports(counting_source(before), warehouse, date(2026, 10, 1), date(2026, 10, 31))
+    republished = ExportFile("pos-b", date(2026, 10, 6), "2026-10-06.csv.gz", 5, "0" * 64)
+    source = counting_source((republished, b"never read"))
+
+    with caplog.at_level(logging.WARNING):
+        inserted = load_pos_b_exports(source, warehouse, date(2026, 10, 1), date(2026, 10, 31))
+
+    assert (inserted, source.downloads) == (0, [])
+    assert any("2026-10-06.csv.gz" in r.getMessage() and r.levelno == logging.WARNING for r in caplog.records)
