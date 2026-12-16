@@ -6,7 +6,7 @@ from bisect import bisect_left
 from dataclasses import fields as dataclass_fields
 from datetime import datetime
 
-from retail.domain import fields
+from retail.domain import parsing
 from retail.domain.models import ProductAttrs, ProductChange, ProductVersion, Rejection, RejectReason
 
 _OPS = ("I", "U", "D")
@@ -15,34 +15,34 @@ _OPS = ("I", "U", "D")
 def parse_catalog_change(raw: bytes | str) -> ProductChange | Rejection:
     try:
         return _parse(raw)
-    except fields.Rejected as rejected:
+    except parsing.Rejected as rejected:
         return rejected.rejection
 
 
 def _parse(raw: bytes | str) -> ProductChange:
-    message = fields.load_json(raw)
+    message = parsing.load_json(raw)
     if not isinstance(message, dict):
-        raise fields.Rejected(RejectReason.INVALID_VALUE, "not a JSON object")
-    op = fields.text(message, "op")
+        raise parsing.Rejected(RejectReason.INVALID_VALUE, "not a JSON object")
+    op = parsing.text(message, "op")
     if op not in _OPS:
-        raise fields.Rejected(RejectReason.INVALID_VALUE, f"op {op!r}")
+        raise parsing.Rejected(RejectReason.INVALID_VALUE, f"op {op!r}")
     return ProductChange(
-        seq=fields.integer(message, "seq"),
+        seq=parsing.integer(message, "seq"),
         op=op,
-        changed_at=fields.instant(message, "changed_at"),
-        sku=fields.text(message, "sku"),
+        changed_at=parsing.instant(message, "changed_at"),
+        sku=parsing.text(message, "sku"),
         after=None if op == "D" else _attrs(message.get("after")),
     )
 
 
 def _attrs(after: object) -> ProductAttrs:
     if after is None:
-        raise fields.Rejected(RejectReason.MISSING_FIELD, "after")
+        raise parsing.Rejected(RejectReason.MISSING_FIELD, "after")
     if not isinstance(after, dict):
-        raise fields.Rejected(RejectReason.INVALID_VALUE, "after is not an object")
+        raise parsing.Rejected(RejectReason.INVALID_VALUE, "after is not an object")
     names = [f.name for f in dataclass_fields(ProductAttrs) if f.name != "list_price_eur"]
-    texts = {name: fields.text(after, name) for name in names}
-    return ProductAttrs(**texts, list_price_eur=fields.decimal(after, "list_price_eur"))
+    texts = {name: parsing.text(after, name) for name in names}
+    return ProductAttrs(**texts, list_price_eur=parsing.decimal(after, "list_price_eur"))
 
 
 def _order(change: ProductChange) -> tuple[datetime, int]:
