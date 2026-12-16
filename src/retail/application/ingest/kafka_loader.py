@@ -30,7 +30,7 @@ TOPICS: dict[str, tuple[str, Callable[[bytes], Any]]] = {
 MESSAGE_KEY = ("KAFKA_TOPIC", "KAFKA_PARTITION", "KAFKA_OFFSET")
 
 
-def load_kafka_messages(stream: EventStream, warehouse: WarehouseWriter, *, batch_size: int = 500) -> int:
+def load_kafka_messages(stream: EventStream, warehouse: WarehouseWriter, *, batch_size: int = 10_000) -> int:
     """Returns the message rows inserted (REJECTS rows are not counted)."""
     inserted = 0
     while True:
