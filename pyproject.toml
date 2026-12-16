@@ -32,8 +32,11 @@ packages = ["src/retail"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -m 'not snowflake'"
-markers = ["snowflake: needs real Snowflake credentials (skipped by default)"]
+addopts = "-ra -m 'not snowflake and not kafka'"
+markers = [
+    "snowflake: needs real Snowflake credentials (skipped by default)",
+    "kafka: starts a private Redpanda container with docker (skipped by default)",
+]
 
 [tool.ruff]
 line-length = 110
