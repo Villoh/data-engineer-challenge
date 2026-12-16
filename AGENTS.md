@@ -24,8 +24,8 @@ src/retail/
   domain/        pure rules. stdlib only
   ports/         typing.Protocol for external I/O
   application/   use cases. depend on domain + ports only
-  adapters/      snowflake/ source_http/ kafka/   implement ports
-  entrypoints/   cli.py stream.py api.py          wire and start. no business logic
+  infrastructure/      snowflake/ source_http/ kafka/   implement ports
+  presentation/   cli.py stream.py api.py          wire and start. no business logic
   config.py
 dbt/             silver + gold models (outside the hexagon)
 web/             React dashboard (outside the hexagon)
@@ -88,13 +88,13 @@ Ownership (touch only your paths; ask the lead for anything else):
 | `lead` | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `config.py`, `ports/`, `domain/models.py`, `docs/`, `AGENTS.md` |
 | `domain` | `domain/` (except `models.py`), `tests/unit/` |
 | `dbt` | `dbt/`, `sql/` |
-| `ingest` | `application/ingest/`, `adapters/source_http/`, `adapters/snowflake/loader/`, `entrypoints/cli.py` |
-| `stream` | `application/enrichment/`, `adapters/kafka/`, `entrypoints/stream.py` |
-| `api` | `application/kpis/`, `adapters/snowflake/read/`, `entrypoints/api.py` |
+| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/loader/`, `presentation/cli.py` |
+| `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` |
+| `api` | `application/kpis/`, `infrastructure/snowflake/read/`, `presentation/api.py` |
 | `web` | `web/` |
 
 Rules:
-- Tests follow the layers: `tests/unit` (domain), `tests/usecases/<module>`, `tests/adapters/<adapter>` (owned by whoever owns that adapter), `tests/contract`.
+- Tests follow the layers: `tests/unit` (domain), `tests/usecases/<module>`, `tests/infrastructure/<adapter>` (owned by whoever owns that adapter), `tests/contract`.
 - `ports/` and `domain/models.py` are contracts. Propose changes with `CONTRACT-CHANGE`; only the lead edits them.
 - Report to your parent with `hc send $PARENT "<message>"`. Format on one line:
   `[<TASK-ID>] <RED|DONE|BLOCKED|QUESTION|CONTRACT-CHANGE>: <summary>. Ref: <sha or path>`

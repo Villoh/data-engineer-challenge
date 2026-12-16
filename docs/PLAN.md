@@ -82,8 +82,8 @@ src/retail/
   domain/        # reglas puras. Solo stdlib (dataclasses, decimal, zoneinfo)
   ports/         # typing.Protocol de I/O externo
   application/   # casos de uso. Solo conocen domain y ports
-  adapters/      # snowflake/, source_http/, kafka/  (implementan ports)
-  entrypoints/   # cli.py, stream.py, api.py. Componen y arrancan; sin lógica
+  infrastructure/      # snowflake/, source_http/, kafka/  (implementan ports)
+  presentation/   # cli.py, stream.py, api.py. Componen y arrancan; sin lógica
   config.py      # única lectura de variables de entorno
 ```
 
@@ -109,7 +109,7 @@ dbt (silver/gold) **queda fuera del hexágono**: es SQL y se valida con tests de
 4. **independence:** `adapters.snowflake`, `adapters.kafka` y `adapters.source_http` no se importan entre sí.
 5. **forbidden externos:** `domain`, `ports` y `application` no importan `snowflake`, `confluent_kafka`, `fastapi`, `httpx`, `uvicorn`.
 
-Una violación rompe el build. Además, el revisor comprueba que `entrypoints/*` no contiene lógica de negocio.
+Una violación rompe el build. Además, el revisor comprueba que `presentation/*` no contiene lógica de negocio.
 
 ### 2.4 Lógica duplicada: riesgo principal
 
@@ -209,9 +209,9 @@ Dentro de un módulo las tareas son **secuenciales**. Se añaden agentes efímer
 | `lead` (esta sesión) | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `src/retail/config.py`, `src/retail/ports/`, `src/retail/domain/models.py`, `docs/`, `AGENTS.md` | X, Q |
 | `domain` | `src/retail/domain/` (salvo `models.py`), `tests/unit/` | D |
 | `dbt` | `dbt/`, `sql/`, `tests/parity/` (con `lead`) | W |
-| `ingest` | `application/ingest/`, `adapters/source_http/`, `adapters/snowflake/loader/`, `entrypoints/cli.py` | I |
-| `stream` | `application/enrichment/`, `adapters/kafka/`, `entrypoints/stream.py` | S |
-| `api` | `application/kpis/`, `adapters/snowflake/read/`, `entrypoints/api.py` | A |
+| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/loader/`, `presentation/cli.py` | I |
+| `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` | S |
+| `api` | `application/kpis/`, `infrastructure/snowflake/read/`, `presentation/api.py` | A |
 | `web` | `web/` | F |
 
 Reglas:

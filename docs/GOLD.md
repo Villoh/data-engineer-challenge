@@ -1,6 +1,6 @@
 # Gold serving contract
 
-Read by the `api` agent (`adapters/snowflake/read/`, port `ports/kpis.py`) and produced by the `dbt` agent (W6). Schema `<SNOWFLAKE_SCHEMA_PREFIX>GOLD`. Names and columns are uppercase and fixed; changes go through `CONTRACT-CHANGE`.
+Read by the `api` agent (`infrastructure/snowflake/read/`, port `ports/kpis.py`) and produced by the `dbt` agent (W6). Schema `<SNOWFLAKE_SCHEMA_PREFIX>GOLD`. Names and columns are uppercase and fixed; changes go through `CONTRACT-CHANGE`.
 The star schema itself (`dim_*`, `fct_*`, `V_SALES_LINES`) is dbt's business; only these serving objects are a contract.
 
 | Object | Columns | Port mapping |

@@ -4,12 +4,12 @@ import inspect
 
 import pytest
 
-from retail.adapters.dbt import DbtTransformer
-from retail.adapters.kafka import KafkaEventPublisher, KafkaEventStream
-from retail.adapters.snowflake.loader import SnowflakeWarehouse
-from retail.adapters.snowflake.read import SnowflakeKpiReadModel
-from retail.adapters.snowflake.sales_lines import SnowflakeSalesLines
-from retail.adapters.source_http.client import HttpSourceClient
+from retail.infrastructure.dbt import DbtTransformer
+from retail.infrastructure.kafka import KafkaEventPublisher, KafkaEventStream
+from retail.infrastructure.snowflake.loader import SnowflakeWarehouse
+from retail.infrastructure.snowflake.read import SnowflakeKpiReadModel
+from retail.infrastructure.snowflake.sales_lines import SnowflakeSalesLines
+from retail.infrastructure.source_http.client import HttpSourceClient
 from retail.ports.events import EventPublisher, EventStream
 from retail.ports.kpis import KpiReadModel
 from retail.ports.source import SourceClient

@@ -14,8 +14,8 @@ from collections.abc import Iterator
 import pytest
 from confluent_kafka.admin import AdminClient, NewTopic
 
-from retail.adapters.kafka import check_broker, kafka_publisher, kafka_stream
 from retail.config import KafkaSettings
+from retail.infrastructure.kafka import check_broker, kafka_publisher, kafka_stream
 from retail.ports.events import EventStream, Message
 
 pytestmark = pytest.mark.kafka

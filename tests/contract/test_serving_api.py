@@ -11,7 +11,7 @@ import yaml
 from fastapi.testclient import TestClient
 from jsonschema import Draft4Validator, FormatChecker
 
-from retail.entrypoints.api import create_app
+from retail.presentation.api import create_app
 from tests.usecases.kpis.fake_read_model import D1, LOADED_AT, FakeKpiReadModel, model_day, store_day
 
 SPEC = yaml.safe_load((Path(__file__).parents[2] / "contracts" / "serving-api.yaml").read_text())

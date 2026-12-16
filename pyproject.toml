@@ -58,26 +58,26 @@ root_package = "retail"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Layers: entrypoints > application > ports > domain"
+name = "Layers: presentation > application > ports > domain"
 type = "layers"
-layers = ["retail.entrypoints", "retail.application", "retail.ports", "retail.domain"]
+layers = ["retail.presentation", "retail.application", "retail.ports", "retail.domain"]
 
 [[tool.importlinter.contracts]]
-name = "Inner layers never import adapters"
+name = "Inner layers never import infrastructure"
 type = "forbidden"
 source_modules = ["retail.domain", "retail.ports", "retail.application"]
-forbidden_modules = ["retail.adapters"]
+forbidden_modules = ["retail.infrastructure"]
 
 [[tool.importlinter.contracts]]
-name = "Adapters do not depend on application or entrypoints"
+name = "Infrastructure does not depend on application or presentation"
 type = "forbidden"
-source_modules = ["retail.adapters"]
-forbidden_modules = ["retail.application", "retail.entrypoints"]
+source_modules = ["retail.infrastructure"]
+forbidden_modules = ["retail.application", "retail.presentation"]
 
 [[tool.importlinter.contracts]]
-name = "Adapters are independent of each other"
+name = "Infrastructure technologies are independent of each other"
 type = "independence"
-modules = ["retail.adapters.snowflake", "retail.adapters.kafka", "retail.adapters.source_http", "retail.adapters.dbt"]
+modules = ["retail.infrastructure.snowflake", "retail.infrastructure.kafka", "retail.infrastructure.source_http", "retail.infrastructure.dbt"]
 
 [[tool.importlinter.contracts]]
 name = "Inner layers use no I/O libraries"

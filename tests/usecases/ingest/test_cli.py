@@ -8,9 +8,9 @@ import os
 import pytest
 
 from retail.config import ConfigError
-from retail.entrypoints.cli import Wiring, run
-from retail.entrypoints.main import build_parser
 from retail.ports.source import SourceUnavailableError
+from retail.presentation.cli import Wiring, run
+from retail.presentation.main import build_parser
 from tests.usecases.ingest.world import Boom, World, d
 
 
@@ -124,10 +124,10 @@ def test_the_default_wiring_deploys_with_only_the_snowflake_settings(world, monk
     clean_env(monkeypatch, **SNOWFLAKE_ENV)  # no source and no Kafka settings
     seen = []
     monkeypatch.setattr(
-        "retail.adapters.snowflake.loader.snowflake_warehouse",
+        "retail.infrastructure.snowflake.loader.snowflake_warehouse",
         lambda settings: seen.append(settings) or world.warehouse,
     )
-    monkeypatch.setattr("retail.adapters.dbt.DbtTransformer", lambda: world.transformer)
+    monkeypatch.setattr("retail.infrastructure.dbt.DbtTransformer", lambda: world.transformer)
 
     assert run(parse("deploy")) == 0
 

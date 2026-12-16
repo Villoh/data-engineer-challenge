@@ -15,10 +15,10 @@ def _lint_imports(cwd: Path) -> subprocess.CompletedProcess:
 
 
 EXPECTED_CONTRACTS = [
-    "Layers: entrypoints > application > ports > domain",
-    "Inner layers never import adapters",
-    "Adapters do not depend on application or entrypoints",
-    "Adapters are independent of each other",
+    "Layers: presentation > application > ports > domain",
+    "Inner layers never import infrastructure",
+    "Infrastructure does not depend on application or presentation",
+    "Infrastructure technologies are independent of each other",
     "Inner layers use no I/O libraries",
     "Inner layers do not read configuration",
 ]
