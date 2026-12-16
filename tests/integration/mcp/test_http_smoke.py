@@ -15,8 +15,8 @@ import httpx2
 import pytest
 import uvicorn
 from mcp import Client
-from retail.entrypoints.mcp import create_app
 
+from retail.entrypoints.mcp import create_app
 from tests.application.kpis.fake_read_model import FakeKpiReadModel
 
 pytestmark = pytest.mark.mcp_http

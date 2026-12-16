@@ -1,9 +1,9 @@
 """The HTTP face of the MCP server: the fixed endpoint, the health probe and the Origin/Host checks."""
 
 import pytest
-from retail.entrypoints.mcp import PORT, create_app
 from starlette.testclient import TestClient
 
+from retail.entrypoints.mcp import PORT, create_app
 from tests.application.kpis.fake_read_model import FakeKpiReadModel
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
