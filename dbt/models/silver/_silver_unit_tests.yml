@@ -1,0 +1,321 @@
+version: 2
+
+# Parsing and cleaning rules of the silver layer. They need Snowflake: bronze sources must exist
+# and the models under test must have been built once (dbt run --empty) so dbt can read column types.
+unit_tests:
+  - name: pos_a_parsed_reads_float_amounts_and_defaults_the_channel
+    model: stg_pos_a_parsed
+    description: 'Float amounts, channel absent in schema v1/v2 means STORE, timestamps normalized to UTC'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"T1","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":2,"unit_price":10,"discount":0,"gross_amount":19.83,"net_amount":19.83,"tax_amount":0}]}'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, line_idx: 0, version: 1, exported_at: '2026-10-02 02:01:00', ticket_type: 'SALE', store_code: 'MX-MEX-002', event_ts_utc: '2026-10-01 21:05:25', currency: 'MXN', channel: 'STORE', sku: 'S-1', qty: 2, net_amount: 19.83, is_valid: true, kafka_offset: 1}
+
+  - name: pos_a_parsed_reads_amounts_published_as_strings
+    model: stg_pos_a_parsed
+    description: 'The same topic carries amounts as numbers and as strings'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"T1","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","channel":"ONLINE","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":"26.63","net_amount":"26.63","tax_amount":0},{"line_no":2,"sku":"S-2","qty":3,"unit_price":10,"discount":0,"gross_amount":26.63,"net_amount":26.63,"tax_amount":0}]}'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, qty: 1, net_amount: 26.63, channel: 'ONLINE', is_valid: true}
+        - {ticket_id: 'T1', line_no: 2, qty: 3, net_amount: 26.63, channel: 'ONLINE', is_valid: true}
+
+  - name: pos_a_parsed_keeps_the_sign_of_returns
+    model: stg_pos_a_parsed
+    description: 'Normalization to positive values happens in stg_pos_a_lines'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"R1","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"RETURN","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":-1,"unit_price":10,"discount":0,"gross_amount":-46.24,"net_amount":-46.24,"tax_amount":0}]}'}
+    expect:
+      rows:
+        - {ticket_id: 'R1', ticket_type: 'RETURN', qty: -1, net_amount: -46.24}
+
+  - name: pos_a_parsed_skips_messages_that_are_not_tickets
+    model: stg_pos_a_parsed
+    description: 'Truncated JSON, heartbeats and tickets without lines produce no rows'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"X","version":1,"exported_at":"2026-10-02T02:15:00Z","customer":{"loyalt'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 2, raw_value: '{"type":"HEARTBEAT","store_code":"ES-BIO-001","ts":"2026-10-12T18:22:00Z"}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 3, raw_value: '{"ticket_id":"EMPTY","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 4, raw_value: '{"ticket_id":"T1","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', kafka_offset: 4}
+
+  - name: pos_a_parsed_flags_unparseable_values
+    model: stg_pos_a_parsed
+    description: 'A line with an unreadable amount is kept but marked invalid, never fatal to the batch'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"T1","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":"n/a","net_amount":"n/a","tax_amount":0},{"line_no":2,"sku":"S-2","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, net_amount: null, is_valid: false}
+        - {ticket_id: 'T1', line_no: 2, net_amount: 10, is_valid: true}
+
+  - name: pos_a_parsed_marks_the_latest_version_of_each_line
+    model: stg_pos_a_parsed
+    description: 'Highest version wins, then latest exported_at, then the later offset; arrival order does not matter'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"T1","version":2,"exported_at":"2026-10-03T02:00:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":688.79,"net_amount":688.79,"tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 2, raw_value: '{"ticket_id":"T1","version":1,"exported_at":"2026-10-02T02:00:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":619.91,"net_amount":619.91,"tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 3, raw_value: '{"ticket_id":"T2","version":1,"exported_at":"2026-10-02T02:00:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 4, raw_value: '{"ticket_id":"T2","version":1,"exported_at":"2026-10-02T02:00:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 5, raw_value: '{"ticket_id":"T3","version":1,"exported_at":"2026-10-03T02:00:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 6, raw_value: '{"ticket_id":"T3","version":1,"exported_at":"2026-10-02T02:00:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+    expect:
+      rows:
+        - {kafka_offset: 1, is_latest: true}
+        - {kafka_offset: 2, is_latest: false}
+        - {kafka_offset: 3, is_latest: false}
+        - {kafka_offset: 4, is_latest: true}
+        - {kafka_offset: 5, is_latest: true}
+        - {kafka_offset: 6, is_latest: false}
+
+  - name: pos_b_parsed_reads_decimal_comma_and_dot_by_value
+    model: stg_pos_b_parsed
+    description: 'Both separators can appear in the same file'
+    given:
+      - input: source('bronze', 'pos_b_lines')
+        rows:
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 1, ticket_id: '0352610270007', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12,99', net_amount: '10,74', tax_amount: '2,25', currency: 'EUR'}
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 2, ticket_id: 'T2', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '25.50', net_amount: '21.07', tax_amount: '4.43', currency: 'EUR'}
+    expect:
+      rows:
+        - {row_no: 1, net_amount: 10.74, amounts_swapped: false, qty: 1, line_no: 1, local_datetime: '2026-10-12 16:55:11', is_valid: true}
+        - {row_no: 2, net_amount: 21.07, amounts_swapped: false, is_valid: true}
+
+  - name: pos_b_parsed_detects_swapped_amount_columns_per_row
+    model: stg_pos_b_parsed
+    description: 'When gross + tax = net the columns were exported swapped (TPV v4.2) and the real net is the gross column; judged per row, never per file or date'
+    given:
+      - input: source('bronze', 'pos_b_lines')
+        rows:
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 1, ticket_id: '0352610270007', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '33,29', net_amount: '40,95', tax_amount: '7,66', currency: 'EUR'}
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 2, ticket_id: 'T2', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '25.50', net_amount: '21.07', tax_amount: '4.43', currency: 'EUR'}
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 3, ticket_id: 'T3', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '-1', unit_price: '12.99', discount: '0.00', gross_amount: '-49.55', net_amount: '-60.95', tax_amount: '-11.40', currency: 'EUR'}
+    expect:
+      rows:
+        - {row_no: 1, net_amount: 33.29, amounts_swapped: true}
+        - {row_no: 2, net_amount: 21.07, amounts_swapped: false}
+        - {row_no: 3, net_amount: -49.55, amounts_swapped: true, qty: -1}
+
+  - name: pos_b_parsed_flags_unparseable_values
+    model: stg_pos_b_parsed
+    description: 'Rows with a bad quantity, date or amount are kept but marked invalid'
+    given:
+      - input: source('bronze', 'pos_b_lines')
+        rows:
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 1, ticket_id: '0352610270007', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 2, ticket_id: 'T2', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: 'x', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 3, ticket_id: 'T3', line_no: '1', store_code: 'PT-BRG-001', local_datetime: 'not a date', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 4, ticket_id: 'T4', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: null, net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+    expect:
+      rows:
+        - {row_no: 1, is_valid: true}
+        - {row_no: 2, is_valid: false}
+        - {row_no: 3, is_valid: false}
+        - {row_no: 4, is_valid: false}
+
+  - name: pos_b_parsed_marks_the_latest_row_of_each_line
+    model: stg_pos_b_parsed
+    description: 'Duplicated (ticket, line): latest export wins, then the later row; a valid row is never shadowed by an invalid duplicate'
+    given:
+      - input: source('bronze', 'pos_b_lines')
+        rows:
+          - {source_file: 'f1.csv', export_date: '2026-10-12', row_no: 1, ticket_id: '0352610270007', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'f2.csv', export_date: '2026-10-13', row_no: 1, ticket_id: '0352610270007', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'f1.csv', export_date: '2026-10-12', row_no: 5, ticket_id: 'T2', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'f1.csv', export_date: '2026-10-12', row_no: 6, ticket_id: 'T2', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'f1.csv', export_date: '2026-10-12', row_no: 7, ticket_id: 'T3', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '1', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+          - {source_file: 'f2.csv', export_date: '2026-10-13', row_no: 7, ticket_id: 'T3', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: 'x', unit_price: '12.99', discount: '0.00', gross_amount: '12.99', net_amount: '10.74', tax_amount: '2.25', currency: 'EUR'}
+    expect:
+      rows:
+        - {source_file: 'f1.csv', row_no: 1, is_latest: false}
+        - {source_file: 'f2.csv', row_no: 1, is_latest: true}
+        - {source_file: 'f1.csv', row_no: 5, is_latest: false}
+        - {source_file: 'f1.csv', row_no: 6, is_latest: true}
+        - {source_file: 'f1.csv', row_no: 7, is_latest: true}
+        - {source_file: 'f2.csv', row_no: 7, is_latest: false}
+
+  - name: pos_a_lines_business_date_is_the_local_date_of_the_store
+    model: stg_pos_a_lines
+    description: 'UTC instant converted with the store timezone: Mexico UTC-6, Madrid CEST UTC+2; one row per line even with several snapshots'
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'MX-MEX-002', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 03:30:00', is_valid: true, is_latest: true}
+          - {ticket_id: 'T2', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 22:30:00', is_valid: true, is_latest: true}
+          - {ticket_id: 'T3', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 21:30:00', is_valid: true, is_latest: true}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'MX-MEX-002', timezone: 'America/Mexico_City'}
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+          - {snapshot_date: '2026-10-02', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', business_date: '2026-10-01'}
+        - {ticket_id: 'T2', business_date: '2026-10-02'}
+        - {ticket_id: 'T3', business_date: '2026-10-01'}
+
+  - name: pos_a_lines_normalizes_returns_and_drops_what_does_not_count
+    model: stg_pos_a_lines
+    description: 'Returns become positive with LINE_TYPE RETURN; qty 0, superseded, invalid and unknown-store lines are excluded'
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'R1', line_no: 1, line_idx: 0, ticket_type: 'RETURN', store_code: 'ES-BCN-001', sku: 'S-1', qty: -2, net_amount: -46.24, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 10:00:00', is_valid: true, is_latest: true}
+          - {ticket_id: 'Z1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 0, net_amount: 0, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 10:00:00', is_valid: true, is_latest: true}
+          - {ticket_id: 'OLD', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 10:00:00', is_valid: true, is_latest: false}
+          - {ticket_id: 'BAD', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: null, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 10:00:00', is_valid: false, is_latest: true}
+          - {ticket_id: 'LOST', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'XX-000', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 10:00:00', is_valid: true, is_latest: true}
+          - {ticket_id: 'S1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 3, net_amount: 10.5, currency: 'EUR', channel: 'ONLINE', event_ts_utc: '2026-10-01 10:00:00', is_valid: true, is_latest: true}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'MX-MEX-002', timezone: 'America/Mexico_City'}
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+          - {snapshot_date: '2026-10-02', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+    expect:
+      rows:
+        - {ticket_id: 'R1', line_type: 'RETURN', quantity: 2, net_amount_local: 46.24, source_system: 'pos-a', currency: 'EUR', channel: 'STORE'}
+        - {ticket_id: 'S1', line_type: 'SALE', quantity: 3, net_amount_local: 10.5, channel: 'ONLINE', source_system: 'pos-a'}
+
+  - name: pos_b_lines_business_date_comes_from_the_local_datetime
+    model: stg_pos_b_lines
+    description: 'pos-b already gives local time: the date is taken as is and the UTC instant is derived with the store timezone'
+    given:
+      - input: ref('stg_pos_b_parsed')
+        rows:
+          - {source_file: 'f.csv', row_no: 1, ticket_id: 'T1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 00:30:00', is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 2, ticket_id: 'T2', line_no: 1, store_code: 'MX-MEX-002', sku: 'S-1', qty: 1, net_amount: 10, currency: 'MXN', local_datetime: '2026-10-01 21:30:00', is_valid: true, is_latest: true}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'MX-MEX-002', timezone: 'America/Mexico_City'}
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+          - {snapshot_date: '2026-10-02', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+    expect:
+      rows:
+        - {ticket_id: 'T1', business_date: '2026-10-02', event_ts_utc: '2026-10-01 22:30:00'}
+        - {ticket_id: 'T2', business_date: '2026-10-01', event_ts_utc: '2026-10-02 03:30:00'}
+
+  - name: pos_b_lines_negative_quantity_is_a_return
+    model: stg_pos_b_lines
+    description: 'Returns become positive with LINE_TYPE RETURN; qty 0, superseded, invalid and unknown-store rows are excluded; channel is always STORE'
+    given:
+      - input: ref('stg_pos_b_parsed')
+        rows:
+          - {source_file: 'f.csv', row_no: 1, ticket_id: 'R1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: -1, net_amount: -49.55, currency: 'EUR', local_datetime: '2026-10-01 12:00:00', is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 2, ticket_id: 'Z1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 0, net_amount: 0, currency: 'EUR', local_datetime: '2026-10-01 12:00:00', is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 3, ticket_id: 'OLD', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-01 12:00:00', is_valid: true, is_latest: false}
+          - {source_file: 'f.csv', row_no: 4, ticket_id: 'BAD', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: null, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-01 12:00:00', is_valid: false, is_latest: true}
+          - {source_file: 'f.csv', row_no: 5, ticket_id: 'LOST', line_no: 1, store_code: 'XX-000', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-01 12:00:00', is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 6, ticket_id: 'S1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 2, net_amount: 21.07, currency: 'EUR', local_datetime: '2026-10-01 12:00:00', is_valid: true, is_latest: true}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'MX-MEX-002', timezone: 'America/Mexico_City'}
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+          - {snapshot_date: '2026-10-02', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+    expect:
+      rows:
+        - {ticket_id: 'R1', line_type: 'RETURN', quantity: 1, net_amount_local: 49.55, channel: 'STORE', source_system: 'pos-b'}
+        - {ticket_id: 'S1', line_type: 'SALE', quantity: 2, net_amount_local: 21.07, source_system: 'pos-b'}
+
+  - name: catalog_changes_reads_insert_update_and_delete
+    model: stg_catalog_changes
+    description: 'Delete events carry no attributes; price may be a string or a number; changed_at normalized to UTC'
+    given:
+      - input: source('bronze', 'catalog_messages')
+        rows:
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 1, raw_value: '{"seq":7,"op":"I","changed_at":"2026-08-01T00:56:42Z","sku":"295872-800-M","after":{"sku":"295872-800-M","model_code":"295872","model_name":"VESTIDO SATINADA","family":"VESTIDOS","section":"KIDS","color_code":"800","color_name":"NEGRO","size":"M","season":"OI","list_price_eur":"49.95","status":"ACTIVE"}}'}
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 2, raw_value: '{"seq":40,"op":"U","changed_at":"2026-10-19T08:00:00Z","sku":"295872-800-M","after":{"sku":"295872-800-M","model_code":"295872","model_name":"VESTIDO SATINADA","family":"ABRIGOS","section":"KIDS","color_code":"800","color_name":"NEGRO","size":"M","season":"OI","list_price_eur":34.95,"status":"ACTIVE"}}'}
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 3, raw_value: '{"seq":41,"op":"D","changed_at":"2026-10-20T09:00:00Z","sku":"295872-800-M","after":null}'}
+    expect:
+      rows:
+        - {seq: 7, op: 'I', changed_at: '2026-08-01 00:56:42', sku: '295872-800-M', model_code: '295872', family: 'VESTIDOS', list_price_eur: 49.95, status: 'ACTIVE'}
+        - {seq: 40, op: 'U', changed_at: '2026-10-19 08:00:00', family: 'ABRIGOS', list_price_eur: 34.95}
+        - {seq: 41, op: 'D', changed_at: '2026-10-20 09:00:00', sku: '295872-800-M', family: null, list_price_eur: null}
+
+  - name: catalog_changes_skips_malformed_and_redelivered_messages
+    model: stg_catalog_changes
+    description: 'Same (sku, seq) delivered twice counts once; truncated JSON is ignored'
+    given:
+      - input: source('bronze', 'catalog_messages')
+        rows:
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 1, raw_value: '{"seq":7,"op":"I","changed_at":"2026-08-01T00:56:42Z","sku":"295872-800-M","after":{"sku":"295872-800-M","model_code":"295872","model_name":"VESTIDO SATINADA","family":"VESTIDOS","section":"KIDS","color_code":"800","color_name":"NEGRO","size":"M","season":"OI","list_price_eur":"49.95","status":"ACTIVE"}}'}
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 2, raw_value: '{"seq":7,"op":"I","changed_at":"2026-08-01T00:56:42Z","sku":"295872-800-M","after":{"sku":"295872-800-M","model_code":"295872","model_name":"VESTIDO SATINADA","family":"VESTIDOS","section":"KIDS","color_code":"800","color_name":"NEGRO","size":"M","season":"OI","list_price_eur":"49.95","status":"ACTIVE"}}'}
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 3, raw_value: '{"seq":8,"op":"I","chang'}
+    expect:
+      rows:
+        - {seq: 7, sku: '295872-800-M'}
+
+  - name: fx_rates_keeps_only_usable_rates
+    model: stg_fx_rates
+    description: 'A zero or negative rate would break the EUR conversion; currency codes are upper-cased'
+    given:
+      - input: source('bronze', 'fx_rates')
+        rows:
+          - {rate_date: '2026-10-01', currency: 'GBP', units_per_eur: 0.8677}
+          - {rate_date: '2026-10-01', currency: 'mxn', units_per_eur: 20.4209}
+          - {rate_date: '2026-10-02', currency: 'GBP', units_per_eur: 0}
+          - {rate_date: '2026-10-02', currency: 'MXN', units_per_eur: -1}
+    expect:
+      rows:
+        - {rate_date: '2026-10-01', currency: 'GBP', units_per_eur: 0.8677}
+        - {rate_date: '2026-10-01', currency: 'MXN', units_per_eur: 20.4209}
+
+  - name: rejected_rows_counts_every_reason_without_losing_rows
+    model: stg_rejected_rows
+    description: 'Message-level and line-level rejections from both POS and the catalog, with a ref like docs/BRONZE.md (topic:partition:offset or file:row)'
+    given:
+      - input: source('bronze', 'pos_a_messages')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 1, raw_value: '{"ticket_id":"X","vers'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 2, raw_value: '{"type":"HEARTBEAT","store_code":"ES-BIO-001","ts":"2026-10-12T18:22:00Z"}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 3, raw_value: '{"ticket_id":"EMPTY","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 4, raw_value: '{"ticket_id":"T1","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":0,"unit_price":10,"discount":0,"gross_amount":0,"net_amount":0,"tax_amount":0},{"line_no":2,"sku":"S-2","qty":1,"unit_price":10,"discount":0,"gross_amount":"n/a","net_amount":"n/a","tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 5, raw_value: '{"ticket_id":"T2","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"XX-000","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 6, raw_value: '{"ticket_id":"T3","version":1,"exported_at":"2026-10-02T02:01:00Z","ticket_type":"SALE","store_code":"MX-MEX-002","ts":"2026-10-01T21:05:25Z","currency":"MXN","customer":null,"lines":[{"line_no":1,"sku":"S-1","qty":1,"unit_price":10,"discount":0,"gross_amount":10,"net_amount":10,"tax_amount":0}]}'}
+      - input: source('bronze', 'catalog_messages')
+        rows:
+          - {kafka_topic: 'catalog.products', kafka_partition: 0, kafka_offset: 1, raw_value: '{"seq":8,"op":"I","chang'}
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 4, line_idx: 0, ticket_id: 'T1', store_code: 'ES-BCN-001', qty: 0, is_valid: true, is_latest: true}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 4, line_idx: 1, ticket_id: 'T1', store_code: 'ES-BCN-001', qty: 1, is_valid: false, is_latest: true}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 5, line_idx: 0, ticket_id: 'T2', store_code: 'XX-000', qty: 1, is_valid: true, is_latest: true}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 6, line_idx: 0, ticket_id: 'T3', store_code: 'ES-BCN-001', qty: 1, is_valid: true, is_latest: true}
+          - {kafka_topic: 'pos-a.tickets', kafka_partition: 0, kafka_offset: 7, line_idx: 0, ticket_id: 'OLD', store_code: 'ES-BCN-001', qty: 0, is_valid: true, is_latest: false}
+      - input: ref('stg_pos_b_parsed')
+        rows:
+          - {source_file: 'f.csv', row_no: 3, store_code: 'ES-BCN-001', qty: 0, is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 4, store_code: 'ES-BCN-001', qty: null, is_valid: false, is_latest: true}
+          - {source_file: 'f.csv', row_no: 5, store_code: 'XX-000', qty: 1, is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 6, store_code: 'ES-BCN-001', qty: 1, is_valid: true, is_latest: true}
+          - {source_file: 'f.csv', row_no: 7, store_code: 'ES-BCN-001', qty: 0, is_valid: true, is_latest: false}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+    expect:
+      rows:
+        - {source: 'pos-a.tickets', ref: 'pos-a.tickets:0:1', reason: 'MALFORMED_JSON'}
+        - {source: 'pos-a.tickets', ref: 'pos-a.tickets:0:2', reason: 'NOT_A_TICKET'}
+        - {source: 'pos-a.tickets', ref: 'pos-a.tickets:0:3', reason: 'MISSING_FIELD'}
+        - {source: 'pos-a.tickets', ref: 'pos-a.tickets:0:4#0', reason: 'ZERO_QUANTITY'}
+        - {source: 'pos-a.tickets', ref: 'pos-a.tickets:0:4#1', reason: 'INVALID_VALUE'}
+        - {source: 'pos-a.tickets', ref: 'pos-a.tickets:0:5#0', reason: 'UNKNOWN_STORE'}
+        - {source: 'catalog.products', ref: 'catalog.products:0:1', reason: 'MALFORMED_JSON'}
+        - {source: 'pos-b', ref: 'f.csv:3', reason: 'ZERO_QUANTITY'}
+        - {source: 'pos-b', ref: 'f.csv:4', reason: 'INVALID_VALUE'}
+        - {source: 'pos-b', ref: 'f.csv:5', reason: 'UNKNOWN_STORE'}

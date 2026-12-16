@@ -1,0 +1,221 @@
+version: 2
+
+models:
+  - name: stg_pos_a_parsed
+    description: 'One row per line of every pos-a message that is a ticket; nothing is dropped, validity and latest version are flags'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [kafka_topic, kafka_partition, kafka_offset, line_idx]
+    columns:
+      - name: kafka_topic
+        data_tests:
+          - not_null
+      - name: kafka_partition
+        data_tests:
+          - not_null
+      - name: kafka_offset
+        data_tests:
+          - not_null
+      - name: line_idx
+        data_tests:
+          - not_null
+  - name: stg_pos_a_lines
+    description: 'Clean pos-a lines: latest version, qty <> 0, positive values, local business date'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticket_id, line_no]
+    columns:
+      - name: ticket_id
+        data_tests:
+          - not_null
+      - name: line_no
+        data_tests:
+          - not_null
+      - name: line_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [SALE, RETURN]
+      - name: channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [STORE, ONLINE]
+      - name: store_code
+        data_tests:
+          - not_null
+      - name: sku
+        data_tests:
+          - not_null
+      - name: quantity
+        data_tests:
+          - not_null
+      - name: net_amount_local
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: event_ts_utc
+        data_tests:
+          - not_null
+      - name: business_date
+        data_tests:
+          - not_null
+      - name: source_system
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [pos-a]
+  - name: stg_pos_b_parsed
+    description: 'One row per bronze pos-b row, typed by value; validity and latest row are flags'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source_file, row_no]
+    columns:
+      - name: source_file
+        data_tests:
+          - not_null
+      - name: row_no
+        data_tests:
+          - not_null
+  - name: stg_pos_b_lines
+    description: 'Clean pos-b lines: deduplicated, amounts un-swapped, qty <> 0, positive values'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticket_id, line_no]
+    columns:
+      - name: ticket_id
+        data_tests:
+          - not_null
+      - name: line_no
+        data_tests:
+          - not_null
+      - name: line_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [SALE, RETURN]
+      - name: channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [STORE, ONLINE]
+      - name: store_code
+        data_tests:
+          - not_null
+      - name: sku
+        data_tests:
+          - not_null
+      - name: quantity
+        data_tests:
+          - not_null
+      - name: net_amount_local
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: event_ts_utc
+        data_tests:
+          - not_null
+      - name: business_date
+        data_tests:
+          - not_null
+      - name: source_system
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [pos-b]
+  - name: stg_catalog_changes
+    description: 'Catalog events typed and deduplicated. Order by (changed_at, seq): seq alone is not monotonic'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [sku, seq]
+    columns:
+      - name: sku
+        data_tests:
+          - not_null
+      - name: seq
+        data_tests:
+          - not_null
+      - name: changed_at
+        data_tests:
+          - not_null
+      - name: op
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [I, U, D]
+  - name: stg_store_snapshots
+    description: 'Daily store snapshots, typed'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [snapshot_date, store_code]
+    columns:
+      - name: snapshot_date
+        data_tests:
+          - not_null
+      - name: store_code
+        data_tests:
+          - not_null
+      - name: timezone
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: country_code
+        data_tests:
+          - not_null
+      - name: region
+        data_tests:
+          - not_null
+  - name: stg_fx_rates
+    description: 'Published rates, usable ones only'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [rate_date, currency]
+    columns:
+      - name: rate_date
+        data_tests:
+          - not_null
+      - name: currency
+        data_tests:
+          - not_null
+      - name: units_per_eur
+        data_tests:
+          - not_null
+  - name: stg_rejected_rows
+    description: 'Everything silver refuses, with source, ref and reason, so no row disappears silently'
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source, ref]
+    columns:
+      - name: source
+        data_tests:
+          - not_null
+      - name: ref
+        data_tests:
+          - not_null
+      - name: reason
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [MALFORMED_JSON, NOT_A_TICKET, MISSING_FIELD, INVALID_VALUE, UNKNOWN_STORE, ZERO_QUANTITY]
