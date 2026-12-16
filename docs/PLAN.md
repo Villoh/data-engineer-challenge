@@ -259,7 +259,9 @@ flowchart LR
     P3 --> P4[Fase 4<br/>README y entrega]
 ```
 
-### Fase 0: cimientos (lead, secuencial)
+### Fase 0: cimientos (lead, secuencial). **Completada**
+
+Entregado: `pyproject.toml` + `uv.lock`, `config.py`, `python -m retail`, `domain/models.py`, `ports/`, fakes compartidos (`tests/fakes/`), fixtures (`tests/fixtures/`), contrato de bronze (`docs/BRONZE.md`), 6 contratos de import-linter, hook `commit-msg`, `Dockerfile`, `compose.app.yaml` y Makefile. `make test` y `make dev-test` en verde. Detalles aprendidos: el Makefile del kit fijaba `/bin/bash` (no existe en NixOS; se quitó), y Docker crea un directorio si se monta una clave inexistente (guardia `check-key`).
 
 | ID | Tarea |
 |---|---|
@@ -278,13 +280,14 @@ flowchart LR
 | `api` | A1 `KpiReadModel` y fake; A2 caché y casos de uso; A3 endpoints, validación y Problem Details; A5 test de contrato OpenAPI | X2 |
 | `web` | F1 scaffold y tipos desde OpenAPI; F2 cliente, hooks y MSW; F3 vistas; F4 estados vacío/error/carga; F5 imagen nginx; F6 tests | X1 |
 | `stream` | S1 adaptador Kafka (consumir, commit, publicar) con `InMemoryBus` | X2 |
+| `ingest` | I1 cliente HTTP del origen (reintentos, backoff, `Retry-After`, sha256) | X2 |
 
 ### Fase 2: dependen de la Fase 1
 
 | Módulo | Tareas | Depende de |
 |---|---|---|
 | `stream` | S2 caso de uso de enriquecimiento; S3 estado (catálogo, tiendas, FX); S4 latencia, idempotencia y apagado limpio | D7, S1 |
-| `ingest` | I1 cliente HTTP (reintentos, backoff, `Retry-After`, sha256); I2 cargadores bronze idempotentes; I3 lector Kafka por lotes hacia bronze con `REJECTS`; I4 `deploy`/`backfill`/`run-day`; I5 `pipeline_runs` | W1, S1, D2 |
+| `ingest` | I2 cargadores bronze idempotentes (quitando PII); I3 lector Kafka por lotes hacia bronze con `REJECTS`; I4 `deploy`/`backfill`/`run-day`; I5 `pipeline_runs` | W1, S1, D2 |
 | `api` | A4 adaptador Snowflake de lectura; A6 ajuste con k6 | W6 |
 
 ### Fase 3: integración (lead)
