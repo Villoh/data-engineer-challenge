@@ -3,17 +3,14 @@ import { join } from "node:path";
 import { contrast } from "./test/contrast";
 
 // Read from disk: Vitest replaces imported CSS (even ?raw) with an empty string.
-const css = readFileSync(join(import.meta.dirname, "index.css"), "utf8");
+const read = (file: string) => readFileSync(join(import.meta.dirname, "styles", file), "utf8");
+const tokensCss = read("tokens.css");
+const css = [tokensCss, read("base.css")].join("\n");
 
-// The first :root block is the light theme, the second (inside prefers-color-scheme: dark) overrides it.
-const blocks = [...css.matchAll(/:root\s*{([^}]*)}/g)].map((m) => m[1]!);
-
-function tokens(block: string): Record<string, string> {
-  return Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1]!, m[2]!]));
-}
-
-const light = tokens(blocks[0]!);
-const dark = { ...light, ...tokens(blocks[1]!) };
+// Every colour token is defined once as light-dark(<light>, <dark>), so both themes live in one place.
+const colours = [...tokensCss.matchAll(/--color-([\w-]+):\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/gi)];
+const light = Object.fromEntries(colours.map((m) => [m[1]!, m[2]!]));
+const dark = Object.fromEntries(colours.map((m) => [m[1]!, m[3]!]));
 
 const TEXT_AA = 4.5;
 const GRAPHIC_AA = 3;
@@ -22,19 +19,45 @@ const GRAPHIC_AA = 3;
 const textPairs = [
   ["fg", "page"],
   ["fg", "surface"],
+  ["fg", "sunken"],
   ["muted", "page"],
   ["muted", "surface"],
-  ["accent", "surface"],
-  ["accent", "accent-soft"],
+  ["muted", "sunken"],
+  ["accent-ink", "surface"],
+  ["accent-ink", "accent-soft"],
+  ["on-accent", "accent"],
   ["danger", "danger-soft"],
+  ["danger", "surface"],
+  ["ok-ink", "ok-soft"],
 ] as const;
 
-// Chart series and status marks must stand out from the card they sit on.
+// Chart series, status marks, control borders and the focus ring must stand out (WCAG 1.4.11).
 const graphicPairs = [
   ["accent", "surface"],
-  ["warn", "surface"],
+  ["series-2", "surface"],
   ["ok", "surface"],
+  ["border-strong", "surface"],
+  ["border-strong", "page"],
+  ["focus", "page"],
+  ["focus", "surface"],
+  ["focus", "sunken"],
 ] as const;
+
+describe("design tokens", () => {
+  it("define every colour for both themes", () => {
+    const used = [...textPairs, ...graphicPairs].flat();
+    for (const token of used) {
+      expect(light[token], `--color-${token} light`).toBeDefined();
+      expect(dark[token], `--color-${token} dark`).toBeDefined();
+    }
+  });
+
+  it("define the spacing, radius, elevation, type and motion scales", () => {
+    for (const token of ["--spacing", "--radius-lg", "--shadow-card", "--text-display", "--duration-base", "--ease-out"]) {
+      expect(tokensCss).toContain(`${token}:`);
+    }
+  });
+});
 
 describe.each([
   ["light", light],
@@ -49,6 +72,14 @@ describe.each([
   });
 });
 
+describe("theme selection", () => {
+  it("follows the system by default and lets data-theme force either theme", () => {
+    expect(css).toMatch(/:root\s*{[^}]*color-scheme:\s*light dark/);
+    expect(css).toMatch(/\[data-theme="light"\]\s*{[^}]*color-scheme:\s*light/);
+    expect(css).toMatch(/\[data-theme="dark"\]\s*{[^}]*color-scheme:\s*dark/);
+  });
+});
+
 describe("global styles", () => {
   it("draws a focus outline for keyboard users", () => {
     expect(css).toMatch(/:focus-visible\s*{[^}]*outline/);
@@ -56,5 +87,13 @@ describe("global styles", () => {
 
   it("turns animation off for users who prefer reduced motion", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{[^@]*animation/);
+  });
+
+  it("uses tabular numerals for figures", () => {
+    expect(css).toMatch(/font-variant-numeric:\s*tabular-nums/);
+  });
+
+  it("loads no font from a CDN", () => {
+    expect(css).not.toMatch(/fonts\.googleapis|fonts\.gstatic|https?:\/\//);
   });
 });
