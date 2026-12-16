@@ -13,7 +13,7 @@ Quedaron sin responder. Se asumen estos valores por defecto; cambiarlos antes de
 | S2 | Frontend | **React + Vite + TypeScript** | Vue 3 |
 | S3 | Infra local | **Docker Compose, una imagen Python + imagen web (nginx)** | Híbrido con venv en host |
 | S4 | Alcance | **Núcleo sólido, sin MCP** | Núcleo + MCP |
-| S5 | Agente CLI para `hc run` | `pi` | `claude` u otro |
+| S5 | Agente CLI para `hc run` | **`pi` (confirmado)** | `claude` u otro |
 
 ## 1. Hallazgos del origen (datos de desarrollo)
 

@@ -78,7 +78,7 @@ Fixtures are small, real-shaped and versioned. Cover the dirty cases: heartbeat,
 
 ## Multi-agent work (herdr-core)
 
-Use `hc`, never your own subagent tool, `&`, `nohup` or tmux. Run `hc --skill` if unsure.
+Use `hc`, never your own subagent tool, `&`, `nohup` or tmux. Run `hc --skill` if unsure. The default agent CLI is `pi`: `hc run --bg --name <agent> --cwd <worktree> pi "<task>"`. Agents run interactively, never in one-shot print mode.
 
 Ownership (touch only your paths; ask the lead for anything else):
 
