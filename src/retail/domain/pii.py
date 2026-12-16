@@ -10,7 +10,7 @@ _PERSONAL_VALUE = re.compile(r'("\w*(?:email|loyalty)\w*"\s*:\s*")[^"]*"?')
 
 
 def redact_pii(raw: str) -> str:
-    """Valid JSON loses its customer object. Anything else is kept as text with e-mail and loyalty id values replaced."""
+    """Valid JSON loses its customer object. Any other text keeps its shape, with personal values replaced."""
     try:
         message = json.loads(raw)
     except ValueError:
