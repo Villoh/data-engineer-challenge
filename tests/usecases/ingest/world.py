@@ -9,7 +9,9 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import count
 
+from retail.ports.events import EventStream
 from retail.ports.source import ControlTotal
+from retail.ports.warehouse import Transformer
 from tests.fakes.bus import InMemoryBus
 from tests.fakes.source import FakeSource
 from tests.usecases.ingest.helpers import envelopes, export, fixture_fx, fixture_snapshots, publish
@@ -64,7 +66,7 @@ class RecordingSource(FakeSource):
         return super().download_export(export)
 
 
-class RecordingStream:
+class RecordingStream(EventStream):
     def __init__(self, inner, trace) -> None:
         self._inner, self._trace = inner, trace
         self.closed = False
@@ -73,11 +75,14 @@ class RecordingStream:
         self._trace.append(("kafka", ()))
         return self._inner.poll(*args, **kwargs)
 
+    def commit(self) -> None:
+        self._inner.commit()
+
+    def caught_up(self) -> bool:
+        return self._inner.caught_up()
+
     def close(self) -> None:
         self.closed = True
-
-    def __getattr__(self, name):
-        return getattr(self._inner, name)
 
 
 class RecordingWarehouse(InMemoryWarehouse):
@@ -100,7 +105,7 @@ class RecordingWarehouse(InMemoryWarehouse):
         super().record_run(run)
 
 
-class RecordingTransformer:
+class RecordingTransformer(Transformer):
     def __init__(self, trace) -> None:
         self.trace = trace
         self.fail: Exception | None = None

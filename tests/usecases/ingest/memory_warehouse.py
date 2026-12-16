@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from retail.ports.warehouse import PipelineRun
+from retail.ports.warehouse import PipelineRun, WarehouseWriter
 
 
-class InMemoryWarehouse:
+class InMemoryWarehouse(WarehouseWriter):
     def __init__(self) -> None:
         self.tables: dict[str, dict[tuple, dict[str, Any]]] = {}
         self.keys: dict[str, tuple[str, ...]] = {}  # key columns each table was loaded with
@@ -27,6 +27,9 @@ class InMemoryWarehouse:
                 stored[row_key] = dict(row)
                 inserted += 1
         return inserted
+
+    def close(self) -> None:
+        pass
 
     def record_run(self, run: PipelineRun) -> None:
         self.runs.append(run)

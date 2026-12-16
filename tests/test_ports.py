@@ -1,0 +1,32 @@
+"""Every adapter declares the port it implements and leaves no abstract method behind."""
+
+import inspect
+
+import pytest
+
+from retail.adapters.dbt import DbtTransformer
+from retail.adapters.kafka import KafkaEventPublisher, KafkaEventStream
+from retail.adapters.snowflake.loader import SnowflakeWarehouse
+from retail.adapters.snowflake.read import SnowflakeKpiReadModel
+from retail.adapters.snowflake.sales_lines import SnowflakeSalesLines
+from retail.adapters.source_http.client import HttpSourceClient
+from retail.ports.events import EventPublisher, EventStream
+from retail.ports.kpis import KpiReadModel
+from retail.ports.source import SourceClient
+from retail.ports.warehouse import SalesLineReader, Transformer, WarehouseWriter
+
+IMPLEMENTATIONS = [
+    (KafkaEventStream, EventStream),
+    (KafkaEventPublisher, EventPublisher),
+    (HttpSourceClient, SourceClient),
+    (SnowflakeWarehouse, WarehouseWriter),
+    (SnowflakeSalesLines, SalesLineReader),
+    (SnowflakeKpiReadModel, KpiReadModel),
+    (DbtTransformer, Transformer),
+]
+
+
+@pytest.mark.parametrize(("adapter", "port"), IMPLEMENTATIONS, ids=lambda c: c.__name__)
+def test_the_adapter_inherits_its_port_and_implements_all_of_it(adapter, port):
+    assert issubclass(adapter, port)
+    assert not inspect.isabstract(adapter), sorted(adapter.__abstractmethods__)
