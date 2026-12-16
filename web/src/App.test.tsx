@@ -44,11 +44,11 @@ describe("freshness", () => {
   it("shows the problem and lets the user retry", async () => {
     const user = userEvent.setup();
     server.use(
-      http.get("*/v1/meta/freshness", () => problem(503, "Service Unavailable", "warehouse unreachable")),
+      http.get("*/v1/meta/freshness", () => problem(500, "Internal Server Error", "warehouse unreachable")),
     );
     renderApp();
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Service Unavailable");
+    expect(alert).toHaveTextContent("Internal Server Error");
     expect(alert).toHaveTextContent("warehouse unreachable");
 
     server.resetHandlers();
