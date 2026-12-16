@@ -4,7 +4,7 @@ import pytest
 
 from retail.domain.calendar import business_date
 from retail.domain.models import StoreVersion
-from retail.domain.stores import build_store_timeline, store_at
+from retail.domain.stores import build_store_timeline, store_at, store_for_sale
 from retail.domain.tickets import parse_ticket
 from tests.unit.fixtures import make_store, store_snapshots, store_timezone, ticket_message
 
@@ -100,6 +100,38 @@ def test_store_at_is_none_once_the_store_has_disappeared():
 
 def test_store_at_is_none_for_an_unknown_store():
     assert store_at(build_store_timeline({D1: [MAD]}), "XX-XXX-999", D1) is None
+
+
+# --- lookup for a sale: a sale is never lost because the snapshots saw the store late or dropped it ---
+
+
+def test_a_sale_before_the_first_snapshot_gets_the_first_version():
+    timeline = build_store_timeline({D2: [MAD], D4: [make_store(region="IBERIA-ESTE")]})
+    assert store_at(timeline, "ES-MAD-001", D1) is None
+    assert store_for_sale(timeline, "ES-MAD-001", D1).record == MAD
+
+
+def test_a_sale_after_the_store_disappeared_gets_the_last_known_version():
+    timeline = build_store_timeline({D1: [MAD], D2: [], D3: []})
+    assert store_at(timeline, "ES-MAD-001", D3) is None
+    assert store_for_sale(timeline, "ES-MAD-001", D3) == store_at(timeline, "ES-MAD-001", D1)
+
+
+def test_a_sale_inside_a_version_gets_the_same_answer_as_the_strict_lookup():
+    moved = make_store(region="IBERIA-ESTE")
+    timeline = build_store_timeline({D1: [MAD], D3: [moved]})
+    for day in (D1, D2, D3, D4):
+        assert store_for_sale(timeline, "ES-MAD-001", day) == store_at(timeline, "ES-MAD-001", day)
+
+
+def test_a_sale_of_a_store_without_history_has_no_version():
+    assert store_for_sale(build_store_timeline({D1: [MAD]}), "XX-XXX-999", D1) is None
+    assert store_for_sale({}, "ES-MAD-001", D1) is None
+
+
+def test_a_fixture_sale_before_the_first_snapshot_gets_the_first_region():
+    timeline = build_store_timeline(store_snapshots())
+    assert store_for_sale(timeline, "ES-BCN-001", date(2026, 9, 1)).record.region == "IBERIA-NORTE"
 
 
 # --- fixtures ---
