@@ -81,6 +81,26 @@ def test_an_unexpected_error_surfaces_after_recording_the_failure_and_closing_th
     assert world.stream.closed
 
 
+def test_the_warehouse_session_is_released_after_every_command(world):
+    run(parse("deploy"), wiring=wiring(world))
+    assert world.warehouse.closed == 1
+
+    run(parse("run-day", "--date", "2026-10-06"), wiring=wiring(world))
+    assert world.warehouse.closed == 2
+
+
+def test_the_warehouse_session_is_released_when_the_run_fails(world):
+    world.source.fail = SourceUnavailableError("retries exhausted")
+    run(parse("run-day", "--date", "2026-10-06"), wiring=wiring(world))
+    assert world.warehouse.closed == 1
+
+    world.source.fail = None
+    world.transformer.fail = Boom("dbt failed")
+    with pytest.raises(Boom):
+        run(parse("backfill", "--from", "2026-10-01", "--to", "2026-10-03"), wiring=wiring(world))
+    assert world.warehouse.closed == 2
+
+
 SNOWFLAKE_ENV = {
     "SNOWFLAKE_ACCOUNT": "acme-xy123",
     "SNOWFLAKE_USER": "RETAIL",

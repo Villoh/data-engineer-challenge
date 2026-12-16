@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from snowflake.connector.errors import ProgrammingError
 
 from retail.adapters.snowflake.loader import DEFAULT_SQL_DIR, SnowflakeWarehouse
 from retail.ports.warehouse import PipelineRun
@@ -45,8 +46,9 @@ def warehouse_on(db: FakeDatabase, sql_dir: Path = DEFAULT_SQL_DIR) -> Snowflake
 
 def test_ensure_objects_creates_the_schemas_then_runs_each_layer_in_filename_order(sql_dir):
     db = FakeDatabase()
+    warehouse = warehouse_on(db, sql_dir)
 
-    warehouse_on(db, sql_dir).ensure_objects()
+    warehouse.ensure_objects()
 
     assert db.sql() == [
         "CREATE SCHEMA IF NOT EXISTS DEV_BRONZE",
@@ -58,7 +60,11 @@ def test_ensure_objects_creates_the_schemas_then_runs_each_layer_in_filename_ord
         "USE SCHEMA DEV_GOLD",
         "CREATE TABLE IF NOT EXISTS G1 (X NUMBER);",
     ]
+    # Its USE SCHEMA statements would leave the session in the wrong schema, so it never stays around.
     assert (db.opened, db.closed) == (1, 1)
+
+    warehouse.insert_new("POS_A_MESSAGES", [message(0)], KEY)
+    assert (db.opened, db.closed) == (2, 1)
 
 
 def test_comment_lines_are_stripped_before_a_file_is_split_into_statements(tmp_path):
@@ -119,9 +125,9 @@ def test_rows_are_staged_in_bulk_and_inserted_by_one_statement_that_skips_existi
 
     assert inserted == 2  # what the final statement reports, not len(rows)
     assert db.layers == ["BRONZE"]
-    (create,) = [s for s in db.sql() if s.startswith("CREATE TEMPORARY TABLE")]
-    staging = re.fullmatch(r"CREATE TEMPORARY TABLE (\w+) LIKE POS_A_MESSAGES", create).group(1)
-    assert staging != "POS_A_MESSAGES"
+    (create,) = [s for s in db.sql() if s.startswith("CREATE OR REPLACE TEMPORARY TABLE")]
+    staging = re.fullmatch(r"CREATE OR REPLACE TEMPORARY TABLE (\w+) LIKE POS_A_MESSAGES", create).group(1)
+    assert staging == "STG_POS_A_MESSAGES"  # one per table: a long session does not pile them up
     (bulk,) = [s for s in db.statements if s.kind == "executemany"]
     assert bulk.sql == (
         f"INSERT INTO {staging} (KAFKA_TOPIC, KAFKA_PARTITION, KAFKA_OFFSET, RAW_VALUE) VALUES (?, ?, ?, ?)"
@@ -180,14 +186,94 @@ def test_names_that_are_not_plain_identifiers_are_refused(table, rows):
     assert db.opened == 0
 
 
-def test_the_connection_is_closed_even_when_a_statement_fails():
+# --- one session, reused ---------------------------------------------------------------------------
+
+
+def session_expired() -> ProgrammingError:
+    """What the driver raises when Snowflake has dropped the session."""
+    return ProgrammingError(msg="Authentication token has expired", errno=390114)
+
+
+def test_calls_share_one_session_per_layer_until_it_is_closed():
+    db = FakeDatabase()
+    warehouse = warehouse_on(db)
+
+    warehouse.insert_new("POS_A_MESSAGES", [message(0)], KEY)
+    warehouse.insert_new("POS_A_MESSAGES", [message(1)], KEY)
+    warehouse.loaded_exports()
+    assert (db.layers, db.closed) == (["BRONZE"], 0)
+
+    warehouse.record_run(RUN)
+    warehouse.last_successful_run()
+    warehouse.record_run(RUN)
+    assert (db.layers, db.closed) == (["BRONZE", "GOLD"], 0)
+
+    warehouse.close()
+    assert db.closed == 2
+
+
+def test_close_is_idempotent_and_the_warehouse_reconnects_if_used_again():
+    db = FakeDatabase()
+    warehouse = warehouse_on(db)
+    warehouse.close()  # nothing open yet
+    warehouse.insert_new("POS_A_MESSAGES", [message(0)], KEY)
+
+    warehouse.close()
+    warehouse.close()
+    warehouse.insert_new("POS_A_MESSAGES", [message(1)], KEY)
+
+    assert (db.opened, db.closed) == (2, 1)
+
+
+def test_a_failing_statement_leaves_the_session_to_close():
     db = FakeDatabase()
     db.fail_on = "INSERT INTO POS_A_MESSAGES "
+    warehouse = warehouse_on(db)
 
     with pytest.raises(RuntimeError, match="driver error"):
-        warehouse_on(db).insert_new("POS_A_MESSAGES", [message(0)], KEY)
+        warehouse.insert_new("POS_A_MESSAGES", [message(0)], KEY)
+    warehouse.close()
 
     assert (db.opened, db.closed) == (1, 1)
+
+
+def test_an_expired_session_is_replaced_once_and_the_call_is_retried():
+    db = FakeDatabase(rowcount=1)
+    db.fail_on, db.error, db.failures = "INSERT INTO POS_A_MESSAGES ", session_expired(), 1
+    warehouse = warehouse_on(db)
+
+    assert warehouse.insert_new("POS_A_MESSAGES", [message(0)], KEY) == 1
+
+    assert (db.opened, db.closed) == (2, 1)  # the dead session was closed and replaced
+    assert len([s for s in db.statements if s.kind == "executemany"]) == 2  # the whole call ran again
+
+
+def test_a_session_that_expires_again_is_not_retried_forever():
+    db = FakeDatabase()
+    db.fail_on, db.error = "INSERT INTO POS_A_MESSAGES ", session_expired()
+
+    with pytest.raises(ProgrammingError):
+        warehouse_on(db).insert_new("POS_A_MESSAGES", [message(0)], KEY)
+
+    assert db.opened == 2
+
+
+def test_the_expiry_is_also_handled_on_the_read_side():
+    db = FakeDatabase(answers=[[("2026-10-06.csv.gz", "aa" * 32)]])
+    db.fail_on, db.error, db.failures = "FROM POS_B_LINES", session_expired(), 1
+
+    assert warehouse_on(db).loaded_exports() == {("2026-10-06.csv.gz", "aa" * 32)}
+    assert db.opened == 2
+
+
+def test_other_driver_errors_do_not_reconnect():
+    db = FakeDatabase()
+    db.fail_on = "FROM POS_B_LINES"
+
+    with pytest.raises(RuntimeError, match="driver error"):
+        warehouse_on(db).loaded_exports()
+
+    assert db.opened == 1
 
 
 # --- audit table and loaded files ----------------------------------------------------------------
@@ -225,7 +311,6 @@ def test_record_run_writes_one_row_to_the_gold_audit_table():
         RUN.finished_at,
         "SUCCESS",
     )
-    assert (db.opened, db.closed) == (1, 1)
 
 
 def test_the_last_successful_run_is_the_newest_success():

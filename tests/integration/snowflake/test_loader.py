@@ -5,6 +5,7 @@ Runs in a schema prefix of its own (the configured one plus a random suffix) and
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from dataclasses import replace
@@ -16,8 +17,11 @@ import pytest
 from retail.adapters.dbt import DbtTransformer
 from retail.adapters.snowflake.connection import connect
 from retail.adapters.snowflake.loader import snowflake_warehouse
+from retail.application.ingest.kafka_loader import load_kafka_messages
 from retail.config import ConfigError, SnowflakeSettings
 from retail.ports.warehouse import PipelineRun
+from tests.fakes.bus import InMemoryBus
+from tests.usecases.ingest.helpers import FIXTURES
 
 pytestmark = pytest.mark.snowflake
 
@@ -44,7 +48,8 @@ def settings() -> SnowflakeSettings:
 def warehouse(settings):
     warehouse = snowflake_warehouse(settings)
     warehouse.ensure_objects()
-    return warehouse
+    yield warehouse
+    warehouse.close()
 
 
 def total(store: str, day: date, sales_net: str) -> dict:
@@ -134,6 +139,28 @@ def test_fifty_thousand_rows_load_in_bulk_and_a_second_call_inserts_none(warehou
         print(f"\n[snowflake] insert_new of {len(rows)} rows took {seconds:.1f} s")
     assert (inserted, again) == (50_000, 0)
     assert seconds < 120
+
+
+def test_a_hundred_thousand_messages_go_from_the_bus_to_bronze_in_batches(warehouse, capsys):
+    ticket = next(
+        json.loads(line)
+        for line in (FIXTURES / "pos_a" / "tickets.jsonl").read_text().splitlines()
+        if json.loads(line)["case"] == "sale_float"
+    )
+    bus = InMemoryBus()
+    for number in range(100_000):
+        value = ticket["value"].replace("ES-VGO-001-20261007-00062", f"ES-VGO-001-20261007-{number:06d}")
+        bus.publish("pos-a.tickets", ticket["key"], value.encode(), {"schema-version": b"3"})
+
+    started = time.perf_counter()
+    inserted = load_kafka_messages(bus.consumer(["pos-a.tickets"], "it"), warehouse)
+    seconds = time.perf_counter() - started
+
+    with capsys.disabled():
+        print(f"\n[snowflake] load_kafka_messages of 100000 messages took {seconds:.1f} s")
+    assert inserted == 100_000
+    assert seconds < 60
+    assert bus.consumer(["pos-a.tickets"], "it").poll() == []  # committed
 
 
 def test_dbt_builds_the_models_on_the_bronze_tables_of_the_run(settings, warehouse, monkeypatch):

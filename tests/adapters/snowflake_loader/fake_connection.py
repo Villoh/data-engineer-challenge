@@ -26,7 +26,9 @@ class FakeDatabase:
         self.closed = 0
         self.rowcount = rowcount
         self.answers = list(answers)  # what fetchall returns, one entry per query
-        self.fail_on: str | None = None  # a statement containing this text raises
+        self.fail_on: str | None = None  # a statement containing this text raises ...
+        self.error: Exception | None = None  # ... this error (default: a RuntimeError) ...
+        self.failures: int | None = None  # ... this many times (None: every time)
 
     def connect(self, layer: str) -> FakeConnection:
         self.layers.append(layer)
@@ -78,5 +80,8 @@ class FakeCursor:
 
     def _record(self, statement: Statement) -> None:
         self._db.statements.append(statement)
-        if self._db.fail_on and self._db.fail_on in statement.sql:
-            raise RuntimeError(f"driver error on: {statement.sql}")
+        db = self._db
+        if db.fail_on and db.fail_on in statement.sql and db.failures != 0:
+            if db.failures is not None:
+                db.failures -= 1
+            raise db.error or RuntimeError(f"driver error on: {statement.sql}")

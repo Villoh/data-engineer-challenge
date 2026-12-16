@@ -85,6 +85,10 @@ class RecordingWarehouse(InMemoryWarehouse):
         super().__init__()
         self.trace = trace
         self.fail_record = False
+        self.closed = 0
+
+    def close(self) -> None:
+        self.closed += 1
 
     def ensure_objects(self) -> None:
         self.trace.append(("ensure", ()))

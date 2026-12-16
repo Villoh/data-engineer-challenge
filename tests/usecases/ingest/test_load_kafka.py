@@ -79,6 +79,17 @@ def test_a_message_without_the_schema_version_header_gets_none(bus):
     assert all(row["SCHEMA_VERSION"] is None for row in warehouse.rows("CATALOG_MESSAGES"))
 
 
+def test_the_default_batch_reads_ten_thousand_messages_per_insert(bus):
+    polled: list[int] = []
+    stream = bus.consumer([TICKETS, CATALOG], GROUP)
+    poll = stream.poll
+    stream.poll = lambda max_messages=500, **kw: polled.append(max_messages) or poll(max_messages, **kw)
+
+    load_kafka_messages(stream, InMemoryWarehouse())
+
+    assert polled[0] == 10_000
+
+
 def test_batches_smaller_than_the_topic_load_everything_once(bus, tickets, catalog):
     warehouse = InMemoryWarehouse()
 
