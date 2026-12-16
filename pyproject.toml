@@ -38,6 +38,8 @@ markers = ["snowflake: needs real Snowflake credentials (skipped by default)"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+# Kit folders are evaluated from the evaluator's own copies and must stay untouched.
+extend-exclude = ["source-system", "selfcheck", "platform", "setup", "contracts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
