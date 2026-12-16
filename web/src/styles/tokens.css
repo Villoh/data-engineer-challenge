@@ -1,0 +1,91 @@
+/* Design tokens, defined once. Colours are light-dark(<light>, <dark>): the active color-scheme picks
+   the value, so the system preference and the manual toggle (html[data-theme]) need no second copy.
+   Contrast of every pair in use is pinned by src/theme.test.ts. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Motion. */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-slow: 420ms;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme static {
+  /* Drop Tailwind's default palette: only the system's colours exist. */
+  --color-*: initial;
+
+  /* Warm paper neutrals. */
+  --color-page: light-dark(#f5f2ec, #12110f);
+  --color-surface: light-dark(#fffdf9, #1b1916);
+  --color-sunken: light-dark(#f0ece4, #23211d);
+  --color-line: light-dark(#e5dfd3, #34302a);
+  --color-border-strong: light-dark(#8c8475, #7a7266);
+  --color-skeleton: light-dark(#e9e4da, #2a2722);
+  --color-fg: light-dark(#1d1b17, #f3efe8);
+  --color-muted: light-dark(#625b50, #a9a196);
+
+  /* Deep teal: brand, primary series, selection. */
+  --color-accent: light-dark(#0e7a6d, #3cc6b0);
+  --color-accent-ink: light-dark(#0b6458, #6fe0cc);
+  --color-accent-soft: light-dark(#dcefea, #163a35);
+  --color-on-accent: light-dark(#ffffff, #0c1a18);
+
+  /* Terracotta: second series (returns). */
+  --color-series-2: light-dark(#c0502a, #f08a5d);
+
+  /* Status. */
+  --color-ok: light-dark(#1f8a4c, #4cc88a);
+  --color-ok-ink: light-dark(#17683a, #7fdca8);
+  --color-ok-soft: light-dark(#e2f2e7, #163322);
+  --color-danger: light-dark(#b3261e, #ff9a8e);
+  --color-danger-soft: light-dark(#fbeae7, #3a1714);
+
+  --color-focus: light-dark(#0b6458, #6fe0cc);
+
+  /* Type. */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-display: clamp(2rem, 1.55rem + 1.4vw, 2.75rem);
+  --text-display--line-height: 1.05;
+
+  /* Spacing: Tailwind's 4px step (p-1 = 0.25rem). */
+  --spacing: 0.25rem;
+
+  /* Radius. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+
+  /* Elevation: soft warm shadows in light, almost none in dark (surfaces step up in tone instead). */
+  --shadow-card: 0 1px 2px light-dark(rgb(40 30 15 / 0.06), rgb(0 0 0 / 0.3)),
+    0 1px 1px light-dark(rgb(40 30 15 / 0.04), rgb(0 0 0 / 0.2));
+  --shadow-raised: 0 8px 24px -8px light-dark(rgb(40 30 15 / 0.16), rgb(0 0 0 / 0.55)),
+    0 2px 6px light-dark(rgb(40 30 15 / 0.06), rgb(0 0 0 / 0.3));
+
+  /* Easing. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}

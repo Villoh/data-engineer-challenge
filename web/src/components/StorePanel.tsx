@@ -44,7 +44,7 @@ export function StorePanel({ country, range }: { country: Country; range: DateRa
             <div className="space-y-6">
               <p className="flex items-center gap-2 text-sm text-muted">
                 <span className="font-medium text-fg">{store_code}</span>
-                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">{region}</span>
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-ink">{region}</span>
                 <span>{currency}</span>
               </p>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">

@@ -11,7 +11,7 @@ interface Props {
 
 export function Filters({ country, onCountry, range, onRange, rangeError }: Props) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+    <div className="rounded-xl border border-line bg-surface p-4 shadow-card">
       <div className="flex flex-wrap items-end gap-4">
         <Field label="Country">
           <select

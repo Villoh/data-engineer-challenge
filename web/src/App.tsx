@@ -6,6 +6,8 @@ import { Filters } from "./components/Filters";
 import { NoDataYet } from "./components/NoDataYet";
 import { FreshnessBadge } from "./components/FreshnessBadge";
 import { StorePanel } from "./components/StorePanel";
+import { LogoMark } from "./components/icons";
+import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { TopProductsPanel } from "./components/TopProductsPanel";
 import { defaultRange, validateRange } from "./lib/dates";
 
@@ -39,13 +41,19 @@ export default function App() {
   const freshness = useFreshness();
   const noDataYet = freshness.error instanceof ApiError && freshness.error.status === 503;
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Retail KPIs</h1>
-          <p className="text-sm text-muted">Net sales, returns and best sellers by country and store</p>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10 lg:px-8">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <LogoMark />
+          <div className="min-w-0">
+            <h1 className="font-display text-display tracking-tight">Retail KPIs</h1>
+            <p className="mt-1 text-sm text-muted">Net sales, returns and best sellers by country and store</p>
+          </div>
         </div>
-        {!noDataYet && <FreshnessBadge />}
+        <div className="flex flex-wrap items-center gap-3 sm:ms-auto">
+          {!noDataYet && <FreshnessBadge />}
+          <ThemeSwitcher />
+        </div>
       </header>
       <main>
         {freshness.data && <Dashboard lastBusinessDate={freshness.data.last_business_date} />}

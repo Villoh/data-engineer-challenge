@@ -3,9 +3,9 @@ import { useId, type ReactNode } from "react";
 export function Panel({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
+    <section aria-labelledby={titleId} className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="text-lg font-semibold tracking-tight">
+        <h2 id={titleId} className="font-display text-2xl">
           {title}
         </h2>
         {actions}
@@ -35,7 +35,7 @@ export function ScrollArea({ label, className, children }: { label: string; clas
 }
 
 export const selectClass =
-  "rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  "min-h-11 rounded-md border border-border-strong bg-surface px-3 text-sm text-fg transition-colors duration-(--duration-fast) hover:border-fg";
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (

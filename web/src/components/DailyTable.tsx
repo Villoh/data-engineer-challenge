@@ -12,7 +12,7 @@ export function DailyTable({ days }: { days: CountryDay[] }) {
   return (
     <ScrollArea label="Daily KPIs, scrollable" className="max-h-96 overflow-auto">
       <table aria-label="Daily KPIs" className="w-full text-sm tabular-nums">
-        <thead className="sticky top-0 bg-surface text-left text-xs uppercase tracking-wide text-muted shadow-[0_1px_0_var(--line)]">
+        <thead className="sticky top-0 bg-surface text-left text-xs uppercase tracking-wide text-muted shadow-[0_1px_0_var(--color-line)]">
           <tr>
             <th scope="col" className={th}>
               Date

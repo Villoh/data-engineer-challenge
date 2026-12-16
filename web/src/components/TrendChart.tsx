@@ -21,7 +21,7 @@ export interface TrendChartProps {
   kind: "area" | "bar";
 }
 
-const axis = { tick: { fill: "var(--muted)", fontSize: 12 }, tickLine: false, axisLine: false } as const;
+const axis = { tick: { fill: "var(--color-muted)", fontSize: 12 }, tickLine: false, axisLine: false } as const;
 
 // matchMedia is missing in jsdom, hence the optional call.
 const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -39,23 +39,23 @@ function shadedSpan(data: TrendChartProps["data"], date: string, kind: TrendChar
 // Default export so Chart.tsx can lazy-load it: recharts stays out of the first bundle.
 export default function TrendChart({ title, data, noData, format, kind }: TrendChartProps) {
   const titleId = useId();
-  const color = kind === "area" ? "var(--accent)" : "var(--warn)";
+  const color = kind === "area" ? "var(--color-accent)" : "var(--color-series-2)";
   const common = (
     <>
-      <CartesianGrid vertical={false} stroke="var(--line)" />
+      <CartesianGrid vertical={false} stroke="var(--color-line)" />
       <XAxis dataKey="date" tickFormatter={formatShortDate} minTickGap={24} {...axis} />
       <YAxis tickFormatter={formatCompact} width={48} {...axis} />
       {noData.map((date) => {
         const [x1, x2] = shadedSpan(data, date, kind);
-        return <ReferenceArea key={date} x1={x1} x2={x2} fill="var(--muted)" fillOpacity={0.14} ifOverflow="visible" />;
+        return <ReferenceArea key={date} x1={x1} x2={x2} fill="var(--color-muted)" fillOpacity={0.14} ifOverflow="visible" />;
       })}
       <Tooltip
         formatter={(value) => format(Number(value))}
         labelFormatter={(label) => formatShortDate(String(label))}
-        contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8 }}
-        itemStyle={{ color: "var(--fg)" }}
-        labelStyle={{ color: "var(--muted)" }}
-        cursor={{ stroke: "var(--line)", fill: "var(--line)", fillOpacity: 0.4 }}
+        contentStyle={{ background: "var(--color-surface)", border: "1px solid var(--color-line)", borderRadius: 8 }}
+        itemStyle={{ color: "var(--color-fg)" }}
+        labelStyle={{ color: "var(--color-muted)" }}
+        cursor={{ stroke: "var(--color-line)", fill: "var(--color-line)", fillOpacity: 0.4 }}
       />
     </>
   );
