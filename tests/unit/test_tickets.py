@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from retail.domain.tickets import parse_ticket
 
 from retail.domain.models import Channel, LineType, Rejection, RejectReason, TicketLine
+from retail.domain.tickets import parse_ticket
 from tests.unit.fixtures import ticket_cases, ticket_message, ticket_messages
 
 BASE = {
