@@ -15,6 +15,7 @@ _MODULES = {
     "backfill": "retail.entrypoints.cli",
     "run-day": "retail.entrypoints.cli",
     "stream": "retail.entrypoints.stream",
+    "reconcile": "retail.entrypoints.reconcile",
     "api": "retail.entrypoints.api",
 }
 
@@ -36,6 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
     run_day = sub.add_parser("run-day", help="integrate everything published up to --date (included)")
     run_day.add_argument("--date", type=_iso_date, required=True)
     sub.add_parser("stream", help="enrich tickets into sales.enriched")
+    reconcile = sub.add_parser(
+        "reconcile", help="compare the view, sales.enriched and the control totals (read-only)"
+    )
+    reconcile.add_argument(
+        "--settle-days", type=int, default=6, help="days newer than as_of minus this are 'settling'"
+    )
     sub.add_parser("api", help="serve the KPI API on :5000")
     return parser
 

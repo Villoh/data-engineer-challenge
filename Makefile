@@ -8,7 +8,7 @@ export
 APP := docker compose -f compose.app.yaml
 KEY := $(if $(SNOWFLAKE_PRIVATE_KEY_PATH),$(SNOWFLAKE_PRIVATE_KEY_PATH),./secrets/rsa_key.p8)
 
-.PHONY: check-key help source deploy run-day backfill stream test api web mcp stop selfcheck load-test hooks dev-test
+.PHONY: reconcile check-key help source deploy run-day backfill stream test api web mcp stop selfcheck load-test hooks dev-test
 
 # Sin esta guardia Docker crearía un directorio en lugar del fichero de clave al montarlo.
 check-key:
@@ -55,6 +55,9 @@ selfcheck: ## Comprueba que podemos leer tu vista, tu topic y tu API (API=... KA
 
 load-test: ## Lanza el test de carga k6 contra tu API (TARGET_URL=http://host.docker.internal:5000)
 	docker compose --profile test run --rm load-test
+
+reconcile: check-key ## Compara la vista con sales.enriched y los totales de control (solo lectura)
+	$(APP) run --rm --build job reconcile
 
 hooks: ## Activa los hooks de git del repo (commits convencionales)
 	git config core.hooksPath .githooks
