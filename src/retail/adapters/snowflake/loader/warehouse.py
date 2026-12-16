@@ -24,7 +24,7 @@ DEFAULT_SQL_DIR = Path(__file__).resolve().parents[5] / "sql"
 
 LAYERS = ("BRONZE", "SILVER", "GOLD")
 DDL_LAYERS = ("BRONZE", "GOLD")  # the layers with files under sql/
-# Array binding sends a batch as one staged file; the batch only bounds the memory of the bound columns.
+# The connection binds server-side (qmark), so a batch travels as one staged file; the size bounds memory.
 BATCH_ROWS = 50_000
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _COMMENT = re.compile(r"--[^\n]*")
@@ -86,10 +86,7 @@ class SnowflakeWarehouse:
             insert_staged = f"INSERT INTO {staging} ({names}) VALUES ({', '.join(['?'] * len(columns))})"
             for start in range(0, len(rows), BATCH_ROWS):
                 batch = [tuple(row[column] for column in columns) for row in rows[start : start + BATCH_ROWS]]
-                # shortcut: the private flag turns on array binding (a staged file) without touching the
-                # paramstyle that connection.py owns; pyformat inlines every value in one statement, 4x slower
-                # and capped at 16,384 rows. Upgrade by passing paramstyle="qmark" to connect().
-                cursor.executemany(insert_staged, batch, _force_qmark_paramstyle=True)
+                cursor.executemany(insert_staged, batch)
             # One statement, so a failure leaves nothing half loaded; the window drops repeats of a key
             # inside the call, and NOT EXISTS the keys already in the table.
             partition = ", ".join(key)
@@ -105,7 +102,7 @@ class SnowflakeWarehouse:
         with closing(self._connect("GOLD")) as connection, closing(connection.cursor()) as cursor:
             cursor.execute(
                 "INSERT INTO PIPELINE_RUNS (RUN_ID, KIND, FROM_DATE, TO_DATE, LAST_BUSINESS_DATE, "
-                "STARTED_AT, FINISHED_AT, STATUS) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                "STARTED_AT, FINISHED_AT, STATUS) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     run.run_id,
                     run.kind,

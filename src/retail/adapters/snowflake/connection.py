@@ -31,4 +31,6 @@ def connect(
         database=settings.database,
         schema=f"{settings.schema_prefix}{schema}",
         session_parameters={"QUERY_TAG": query_tag},
+        # Server-side binding: executemany sends a batch as one staged file instead of inlined values.
+        paramstyle="qmark",
     )
