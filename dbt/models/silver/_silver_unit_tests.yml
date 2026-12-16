@@ -95,7 +95,7 @@ unit_tests:
     expect:
       rows:
         - {row_no: 1, net_amount: 10.74, amounts_swapped: false, qty: 1, line_no: 1, local_datetime: '2026-10-12 16:55:11', is_valid: true}
-        - {row_no: 2, net_amount: 21.07, amounts_swapped: false, is_valid: true}
+        - {row_no: 2, net_amount: 21.07, amounts_swapped: false, qty: 1, line_no: 1, local_datetime: '2026-10-12 16:55:11', is_valid: true}
 
   - name: pos_b_parsed_detects_swapped_amount_columns_per_row
     model: stg_pos_b_parsed
@@ -108,8 +108,8 @@ unit_tests:
           - {source_file: 'pos-b-2026-10-12.csv', export_date: '2026-10-12', row_no: 3, ticket_id: 'T3', line_no: '1', store_code: 'PT-BRG-001', local_datetime: '2026-10-12 16:55:11', sku: 'S-1', qty: '-1', unit_price: '12.99', discount: '0.00', gross_amount: '-49.55', net_amount: '-60.95', tax_amount: '-11.40', currency: 'EUR'}
     expect:
       rows:
-        - {row_no: 1, net_amount: 33.29, amounts_swapped: true}
-        - {row_no: 2, net_amount: 21.07, amounts_swapped: false}
+        - {row_no: 1, net_amount: 33.29, amounts_swapped: true, qty: 1}
+        - {row_no: 2, net_amount: 21.07, amounts_swapped: false, qty: 1}
         - {row_no: 3, net_amount: -49.55, amounts_swapped: true, qty: -1}
 
   - name: pos_b_parsed_flags_unparseable_values
@@ -190,7 +190,7 @@ unit_tests:
     expect:
       rows:
         - {ticket_id: 'R1', line_type: 'RETURN', quantity: 2, net_amount_local: 46.24, source_system: 'pos-a', currency: 'EUR', channel: 'STORE'}
-        - {ticket_id: 'S1', line_type: 'SALE', quantity: 3, net_amount_local: 10.5, channel: 'ONLINE', source_system: 'pos-a'}
+        - {ticket_id: 'S1', line_type: 'SALE', quantity: 3, net_amount_local: 10.5, source_system: 'pos-a', currency: 'EUR', channel: 'ONLINE'}
 
   - name: pos_b_lines_business_date_comes_from_the_local_datetime
     model: stg_pos_b_lines
@@ -230,7 +230,7 @@ unit_tests:
     expect:
       rows:
         - {ticket_id: 'R1', line_type: 'RETURN', quantity: 1, net_amount_local: 49.55, channel: 'STORE', source_system: 'pos-b'}
-        - {ticket_id: 'S1', line_type: 'SALE', quantity: 2, net_amount_local: 21.07, source_system: 'pos-b'}
+        - {ticket_id: 'S1', line_type: 'SALE', quantity: 2, net_amount_local: 21.07, channel: 'STORE', source_system: 'pos-b'}
 
   - name: catalog_changes_reads_insert_update_and_delete
     model: stg_catalog_changes
@@ -244,8 +244,8 @@ unit_tests:
     expect:
       rows:
         - {seq: 7, op: 'I', changed_at: '2026-08-01 00:56:42', sku: '295872-800-M', model_code: '295872', family: 'VESTIDOS', list_price_eur: 49.95, status: 'ACTIVE'}
-        - {seq: 40, op: 'U', changed_at: '2026-10-19 08:00:00', family: 'ABRIGOS', list_price_eur: 34.95}
-        - {seq: 41, op: 'D', changed_at: '2026-10-20 09:00:00', sku: '295872-800-M', family: null, list_price_eur: null}
+        - {seq: 40, op: 'U', changed_at: '2026-10-19 08:00:00', sku: '295872-800-M', model_code: '295872', family: 'ABRIGOS', list_price_eur: 34.95, status: 'ACTIVE'}
+        - {seq: 41, op: 'D', changed_at: '2026-10-20 09:00:00', sku: '295872-800-M', model_code: null, family: null, list_price_eur: null, status: null}
 
   - name: catalog_changes_skips_malformed_and_redelivered_messages
     model: stg_catalog_changes

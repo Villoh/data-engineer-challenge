@@ -18,12 +18,12 @@ unit_tests:
           - {snapshot_date: '2026-10-02', store_code: 'ES-VLC-001', name: 'Bcn 1', country_code: 'ES', city: 'BCN', currency: 'EUR', timezone: 'Europe/Madrid', pos_system: 'pos-a', region: 'IBERIA-NORTE', format: 'OUTLET', opened_on: '2025-08-25'}
     expect:
       rows:
-        - {store_code: 'ES-BCN-001', valid_from: '2026-10-01', valid_to: '2026-10-03', region: 'IBERIA-NORTE', is_current: false}
-        - {store_code: 'ES-BCN-001', valid_from: '2026-10-03', valid_to: '2026-10-05', region: 'IBERIA-ESTE', city: 'BCN', is_current: false}
-        - {store_code: 'ES-BCN-001', valid_from: '2026-10-05', valid_to: null, region: 'IBERIA-ESTE', city: 'BCN2', is_current: true}
-        - {store_code: 'ES-NEW-001', valid_from: '2026-10-04', valid_to: null, is_current: true}
-        - {store_code: 'ES-VLC-001', valid_from: '2026-10-01', valid_to: '2026-10-02', format: 'STANDARD', is_current: false}
-        - {store_code: 'ES-VLC-001', valid_from: '2026-10-02', valid_to: null, format: 'OUTLET', is_current: true}
+        - {store_code: 'ES-BCN-001', valid_from: '2026-10-01', valid_to: '2026-10-03', region: 'IBERIA-NORTE', is_current: false, city: 'BCN', format: 'STANDARD'}
+        - {store_code: 'ES-BCN-001', valid_from: '2026-10-03', valid_to: '2026-10-05', region: 'IBERIA-ESTE', is_current: false, city: 'BCN', format: 'STANDARD'}
+        - {store_code: 'ES-BCN-001', valid_from: '2026-10-05', valid_to: null, region: 'IBERIA-ESTE', is_current: true, city: 'BCN2', format: 'STANDARD'}
+        - {store_code: 'ES-NEW-001', valid_from: '2026-10-04', valid_to: null, region: 'IBERIA-NORTE', is_current: true, city: 'BCN', format: 'STANDARD'}
+        - {store_code: 'ES-VLC-001', valid_from: '2026-10-01', valid_to: '2026-10-02', region: 'IBERIA-NORTE', is_current: false, city: 'BCN', format: 'STANDARD'}
+        - {store_code: 'ES-VLC-001', valid_from: '2026-10-02', valid_to: null, region: 'IBERIA-NORTE', is_current: true, city: 'BCN', format: 'OUTLET'}
 
   - name: dim_product_orders_events_by_changed_at_not_by_seq
     model: dim_product
@@ -50,7 +50,7 @@ unit_tests:
           - {seq: 4, op: 'I', changed_at: '2026-08-04 10:00:00', sku: 'B-1', model_code: 'B', model_name: 'VESTIDO SATINADA', family: 'CAMISAS', list_price_eur: 49.95, status: 'ACTIVE'}
     expect:
       rows:
-        - {sku: 'B-1', valid_from: '2026-08-01 10:00:00', valid_to: '2026-08-02 10:00:00', family: 'VESTIDOS'}
+        - {sku: 'B-1', valid_from: '2026-08-01 10:00:00', valid_to: '2026-08-02 10:00:00', family: 'VESTIDOS', is_current: false}
         - {sku: 'B-1', valid_from: '2026-08-02 10:00:00', valid_to: '2026-08-03 10:00:00', family: 'ABRIGOS', is_current: false}
         - {sku: 'B-1', valid_from: '2026-08-04 10:00:00', valid_to: null, family: 'CAMISAS', is_current: true}
 
@@ -82,12 +82,12 @@ unit_tests:
         rows: []
     expect:
       rows:
-        - {rate_date: '2026-10-01', currency: 'EUR', units_per_eur: 1}
-        - {rate_date: '2026-10-02', currency: 'EUR', units_per_eur: 1}
-        - {rate_date: '2026-10-03', currency: 'EUR', units_per_eur: 1}
-        - {rate_date: '2026-10-04', currency: 'EUR', units_per_eur: 1}
-        - {rate_date: '2026-10-05', currency: 'EUR', units_per_eur: 1}
-        - {rate_date: '2026-10-06', currency: 'EUR', units_per_eur: 1}
+        - {rate_date: '2026-10-01', currency: 'EUR', units_per_eur: 1, published_on: '2026-10-01'}
+        - {rate_date: '2026-10-02', currency: 'EUR', units_per_eur: 1, published_on: '2026-10-02'}
+        - {rate_date: '2026-10-03', currency: 'EUR', units_per_eur: 1, published_on: '2026-10-03'}
+        - {rate_date: '2026-10-04', currency: 'EUR', units_per_eur: 1, published_on: '2026-10-04'}
+        - {rate_date: '2026-10-05', currency: 'EUR', units_per_eur: 1, published_on: '2026-10-05'}
+        - {rate_date: '2026-10-06', currency: 'EUR', units_per_eur: 1, published_on: '2026-10-06'}
         - {rate_date: '2026-10-02', currency: 'GBP', units_per_eur: 0.86, published_on: '2026-10-02'}
         - {rate_date: '2026-10-03', currency: 'GBP', units_per_eur: 0.86, published_on: '2026-10-02'}
         - {rate_date: '2026-10-04', currency: 'GBP', units_per_eur: 0.86, published_on: '2026-10-02'}
@@ -120,8 +120,8 @@ unit_tests:
     expect:
       rows:
         - {line_key: 'A-1', ticket_id: 'A', net_amount_local: 0.05, net_amount_eur: 0.03, currency: 'GBP', source_system: 'pos-a'}
-        - {line_key: 'B-1', ticket_id: 'B', net_amount_local: 10, net_amount_eur: 11.52, source_system: 'pos-b'}
-        - {line_key: 'C-1', ticket_id: 'C', net_amount_eur: 19.99}
+        - {line_key: 'B-1', ticket_id: 'B', net_amount_local: 10, net_amount_eur: 11.52, currency: 'GBP', source_system: 'pos-b'}
+        - {line_key: 'C-1', ticket_id: 'C', net_amount_local: 19.99, net_amount_eur: 19.99, currency: 'EUR', source_system: 'pos-a'}
 
   - name: fct_sales_line_takes_the_region_in_force_at_the_business_date
     model: fct_sales_line
@@ -172,7 +172,7 @@ unit_tests:
     expect:
       rows:
         - {ticket_id: 'BEFORE', family: 'VESTIDOS', list_price_eur: 49.95, model_code: 'M1'}
-        - {ticket_id: 'AFTER', family: 'ABRIGOS', list_price_eur: 34.95}
+        - {ticket_id: 'AFTER', family: 'ABRIGOS', list_price_eur: 34.95, model_code: 'M1'}
 
   - name: fct_sales_line_never_drops_a_sale_for_a_late_arriving_product
     model: fct_sales_line
