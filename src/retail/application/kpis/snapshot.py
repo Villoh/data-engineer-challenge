@@ -19,7 +19,7 @@ from retail.application.kpis.models import (
     StoreTotals,
     TopProduct,
 )
-from retail.ports.kpis import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
+from retail.ports.reading import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
 
 log = logging.getLogger(__name__)
 

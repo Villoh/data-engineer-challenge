@@ -15,8 +15,8 @@ import pytest
 from retail.application.enrichment.message import encode_enriched
 from retail.application.reconcile import format_report, reconcile
 from retail.domain.models import Channel, ControlTotal, EnrichedLine, LineType, StoreRecord
+from retail.ports.reading import SalesLineReader
 from retail.ports.source import StoreSnapshot
-from retail.ports.warehouse import SalesLineReader
 from tests.fakes.bus import InMemoryBus
 from tests.fakes.source import FakeSource
 

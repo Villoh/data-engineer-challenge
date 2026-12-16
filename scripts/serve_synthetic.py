@@ -19,7 +19,7 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI
 
-from retail.ports.kpis import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
+from retail.ports.reading import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
 from retail.presentation.api import WORKERS, create_app
 
 MODELS_PER_COUNTRY = (

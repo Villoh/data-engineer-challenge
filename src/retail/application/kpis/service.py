@@ -7,7 +7,7 @@ from datetime import date
 from retail.application.kpis.errors import InvalidParams, ReadModelUnavailable, StoreNotFound
 from retail.application.kpis.models import CountryDaily, StoreKpis, TopProduct
 from retail.application.kpis.snapshot import Snapshot
-from retail.ports.kpis import Freshness, KpiReadModel, StoreInfo
+from retail.ports.reading import Freshness, KpiReadModel, StoreInfo
 
 log = logging.getLogger(__name__)
 

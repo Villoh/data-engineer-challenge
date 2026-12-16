@@ -8,7 +8,7 @@ from datetime import UTC
 from decimal import Decimal
 from typing import Any, Protocol
 
-from retail.ports.kpis import Freshness, KpiReadModel, ModelDayAgg, StoreDayAgg, StoreInfo
+from retail.ports.reading import Freshness, KpiReadModel, ModelDayAgg, StoreDayAgg, StoreInfo
 
 
 class Connection(Protocol):

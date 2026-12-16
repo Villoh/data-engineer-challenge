@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException
 
 from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound
 from retail.config import SnowflakeSettings
-from retail.ports.kpis import KpiReadModel
+from retail.ports.reading import KpiReadModel
 
 Country = Literal["ES", "FR", "MX", "PT", "GB"]  # the enum of the contract, not a data assumption
 From = Annotated[date, Query(alias="from")]

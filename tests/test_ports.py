@@ -11,9 +11,9 @@ from retail.infrastructure.snowflake.sales_line_reader import SnowflakeSalesLine
 from retail.infrastructure.snowflake.warehouse_writer import SnowflakeWarehouse
 from retail.infrastructure.source_http.client import HttpSourceClient
 from retail.ports.events import EventPublisher, EventStream
-from retail.ports.kpis import KpiReadModel
+from retail.ports.reading import KpiReadModel, SalesLineReader
 from retail.ports.source import SourceClient
-from retail.ports.warehouse import SalesLineReader, Transformer, WarehouseWriter
+from retail.ports.warehouse import Transformer, WarehouseWriter
 
 IMPLEMENTATIONS = [
     (KafkaEventStream, EventStream),

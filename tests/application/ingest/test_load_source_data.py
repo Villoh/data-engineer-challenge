@@ -13,7 +13,8 @@ from retail.application.ingest.source_loaders import (
     load_pos_b_exports,
     load_store_snapshots,
 )
-from retail.ports.source import ControlTotal, ExportFile, NotPublishedError
+from retail.domain.models import ControlTotal
+from retail.ports.source import ExportFile, NotPublishedError
 from tests.application.ingest.helpers import FIXTURES, csv_lines, export, fixture_fx, fixture_snapshots
 from tests.application.ingest.memory_warehouse import InMemoryWarehouse
 from tests.fakes.source import FakeSource

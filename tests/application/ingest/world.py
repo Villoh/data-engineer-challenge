@@ -9,8 +9,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import count
 
+from retail.domain.models import ControlTotal
 from retail.ports.events import EventStream
-from retail.ports.source import ControlTotal
 from retail.ports.warehouse import Transformer
 from tests.application.ingest.helpers import envelopes, export, fixture_fx, fixture_snapshots, publish
 from tests.application.ingest.memory_warehouse import InMemoryWarehouse

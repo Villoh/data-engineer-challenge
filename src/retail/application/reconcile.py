@@ -23,8 +23,8 @@ from retail.domain.reconcile import (
     format_line_diff,
 )
 from retail.ports.events import EventStream
+from retail.ports.reading import SalesLineReader
 from retail.ports.source import NotPublishedError, SourceClient
-from retail.ports.warehouse import SalesLineReader
 
 POS_A = "pos-a"  # the only system whose lines go through Kafka, so the only one on the topic
 BATCH = 10_000

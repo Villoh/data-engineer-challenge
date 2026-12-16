@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from retail.application.reconcile import format_report, reconcile
 from retail.config import ConfigError, KafkaSettings, SnowflakeSettings, SourceSettings
 from retail.ports.events import EventStream
+from retail.ports.reading import SalesLineReader
 from retail.ports.source import SourceClient, SourceError
-from retail.ports.warehouse import SalesLineReader
 
 log = logging.getLogger(__name__)
 

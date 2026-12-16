@@ -7,8 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from retail.domain.models import ControlTotal as ControlTotal  # re-exported: the port returns it
-from retail.domain.models import FxRate, StoreRecord
+from retail.domain.models import ControlTotal, FxRate, StoreRecord
 
 
 class SourceError(Exception):

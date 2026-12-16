@@ -13,7 +13,7 @@ from snowflake.connector.errors import Error
 from retail.config import SnowflakeSettings
 from retail.domain.models import Channel, EnrichedLine, LineType
 from retail.infrastructure.snowflake.connection import connect
-from retail.ports.warehouse import SalesLineReader
+from retail.ports.reading import SalesLineReader
 
 CHUNK_ROWS = 10_000
 # The view has no event_ts; the reconciliation does not compare it.

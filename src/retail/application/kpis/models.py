@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from retail.ports.kpis import StoreInfo
+from retail.ports.reading import StoreInfo
 
 
 @dataclass(frozen=True, slots=True)

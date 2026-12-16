@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from retail.infrastructure.snowflake.kpi_reader import SnowflakeKpiReadModel
-from retail.ports.kpis import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
+from retail.ports.reading import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
 from tests.infrastructure.snowflake.fake_snowflake import FakeDatabase, ObjectDoesNotExist
 
 D = Decimal

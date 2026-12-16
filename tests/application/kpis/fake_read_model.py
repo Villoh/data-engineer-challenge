@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from retail.ports.kpis import Freshness, KpiReadModel, ModelDayAgg, StoreDayAgg, StoreInfo
+from retail.ports.reading import Freshness, KpiReadModel, ModelDayAgg, StoreDayAgg, StoreInfo
 
 D1, D2, D3, D4 = date(2026, 10, 1), date(2026, 10, 2), date(2026, 10, 3), date(2026, 10, 4)
 LOADED_AT = datetime(2026, 10, 5, 6, 0, tzinfo=UTC)

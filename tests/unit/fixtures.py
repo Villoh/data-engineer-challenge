@@ -10,6 +10,7 @@ from pathlib import Path
 
 from retail.domain.models import (
     Channel,
+    ControlTotal,
     EnrichedLine,
     FxRate,
     LineType,
@@ -18,7 +19,6 @@ from retail.domain.models import (
     StoreRecord,
     TicketLine,
 )
-from retail.ports.source import ControlTotal
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
