@@ -39,7 +39,7 @@ Otros: `make selfcheck`, `make load-test`, `make dev-test` (uv en el host, inclu
 
 ## Decisiones
 
-**Hexagonal ligero, validado por máquina.** `domain` (reglas puras) → `ports` (`typing.Protocol`, solo donde hay I/O externo que necesita un fake) → `application` → `entrypoints`; los `adapters` (Snowflake, Kafka, HTTP, dbt) implementan puertos. `import-linter` lo exige en `make test` con 6 contratos (capas, ningún adaptador ni librería de I/O en el interior, adaptadores independientes entre sí). Probé que rompe con una violación deliberada. dbt y el front quedan fuera del hexágono.
+**Capas clásicas con interfaces explícitas, validadas por máquina.** `presentation` → `application` (casos de uso) → `ports` → `domain` (reglas puras); `infrastructure` (Snowflake, Kafka, HTTP, dbt) implementa los puertos. Los puertos son clases abstractas (`ABC`) y cada adaptador las hereda de forma explícita, como en Java: si falta un método, falla al construirse y no en la primera llamada. Hay puerto solo donde hay I/O externo cuya lógica necesito probar con un fake (el stream y el pipeline); en el resto es una función. `import-linter` lo exige en `make test` con 6 contratos. Probé que rompe con una violación deliberada. dbt y el front quedan fuera de las capas.
 
 **Una regla, dos implementaciones, una conciliación.** El stream calcula `sales.enriched` en Python y la vista `V_SALES_LINES` lo calcula en SQL. En vez de confiar en que coincidan, `make reconcile` lee la vista y el topic completos y los compara línea a línea, y contrasta el gold con `/v1/control-totals` del origen (un sistema independiente de los TPV).
 

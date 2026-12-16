@@ -17,23 +17,25 @@ Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, s
 - Everything runs in Docker except `make dev-*`. Anything needing Node or other runtimes is encapsulated in an image.
 - **Only the lead pushes**, and only `main` to `origin` (`Villoh/data-engineer-challenge`, private). Other agents never run `git push`, never change remotes, never push their `feat/*` branches. Never force-push.
 
-## Architecture (hexagonal, light)
+## Architecture (layered, with explicit interfaces)
 
 ```
 src/retail/
-  domain/        pure rules. stdlib only
-  ports/         typing.Protocol for external I/O
-  application/   use cases. depend on domain + ports only
-  infrastructure/      snowflake/ source_http/ kafka/   implement ports
-  presentation/   cli.py stream.py api.py          wire and start. no business logic
-  config.py
-dbt/             silver + gold models (outside the hexagon)
-web/             React dashboard (outside the hexagon)
+  presentation/    cli.py pipeline.py stream.py api.py reconcile.py   start the process, wire the pieces. no business logic
+  application/     use cases (ingest, enrichment, kpis, reconcile)    depend on domain + ports
+  ports/           abstract base classes for external I/O (the interfaces infrastructure implements)
+  domain/          pure rules and models                              stdlib only
+  infrastructure/  snowflake/ kafka/ source_http/ dbt/                implement the ports
+  config.py        the only module that reads environment variables
+dbt/             silver + gold models (outside the layers)
+web/             React dashboard (outside the layers)
 ```
 
-Dependency rule: `entrypoints > application > ports > domain`. `adapters` implement `ports` and may use `domain`. `domain`, `ports` and `application` never import `adapters`, `snowflake`, `confluent_kafka`, `fastapi`, `httpx` or `uvicorn`. Adapters never import each other, `application` or `entrypoints`.
+Dependency rule: `presentation > application > ports > domain`. `infrastructure` implements `ports` and may use `domain`. `domain`, `ports` and `application` never import `infrastructure`, `snowflake`, `confluent_kafka`, `fastapi`, `httpx` or `uvicorn`, nor `retail.config`. Infrastructure never imports `application` or `presentation`, and its technologies (`snowflake`, `kafka`, `source_http`, `dbt`) never import each other.
 
 **Enforced by `import-linter`** (`lint-imports`, configured in `pyproject.toml`, part of `make test`). A violation fails the build. Do not weaken a contract to make code pass; fix the code or ask the lead.
+
+**Ports are abstract base classes** (`ABC` + `@abstractmethod`), and every implementation inherits its port explicitly, like a Java class names its interface: a missing method fails at construction, not at the first call. Test doubles inherit them too. `tests/test_ports.py` pins that every infrastructure class implements its whole port.
 
 A port exists only if there is **external I/O and a test needs a fake**. Otherwise write a function. No DI container, no one-class-per-use-case ceremony, no mappers between layers unless the shape really changes.
 
@@ -88,13 +90,13 @@ Ownership (touch only your paths; ask the lead for anything else):
 | `lead` | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `config.py`, `ports/`, `domain/models.py`, `docs/`, `AGENTS.md` |
 | `domain` | `domain/` (except `models.py`), `tests/unit/` |
 | `dbt` | `dbt/`, `sql/` |
-| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/warehouse_writer.py/`, `presentation/pipeline.py` |
+| `ingest` | `application/ingest/`, `application/reconcile.py`, `infrastructure/source_http/`, `infrastructure/snowflake/warehouse_writer.py`, `infrastructure/snowflake/sales_line_reader.py`, `infrastructure/dbt/`, `presentation/pipeline.py`, `presentation/reconcile.py` |
 | `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` |
-| `api` | `application/kpis/`, `infrastructure/snowflake/kpi_reader.py/`, `presentation/api.py` |
+| `api` | `application/kpis/`, `infrastructure/snowflake/kpi_reader.py`, `presentation/api.py` |
 | `web` | `web/` |
 
 Rules:
-- Tests follow the layers: `tests/unit` (domain), `tests/application/<module>`, `tests/infrastructure/<adapter>` (owned by whoever owns that adapter), `tests/contract`.
+- Tests follow the layers: `tests/unit` (domain), `tests/application/<module>`, `tests/infrastructure/<technology>` (owned by whoever owns that code), `tests/contract`.
 - `ports/` and `domain/models.py` are contracts. Propose changes with `CONTRACT-CHANGE`; only the lead edits them.
 - Report to your parent with `hc send $PARENT "<message>"`. Format on one line:
   `[<TASK-ID>] <RED|DONE|BLOCKED|QUESTION|CONTRACT-CHANGE>: <summary>. Ref: <sha or path>`
