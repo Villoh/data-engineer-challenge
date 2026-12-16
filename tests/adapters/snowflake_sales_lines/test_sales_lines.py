@@ -6,7 +6,6 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from retail.adapters.snowflake.sales_lines import SnowflakeSalesLines
-
 from retail.domain.models import Channel, EnrichedLine, LineType
 
 COLUMNS = (

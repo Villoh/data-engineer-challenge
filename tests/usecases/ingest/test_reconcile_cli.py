@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from retail.entrypoints.reconcile import Wiring, run
 
 from retail.config import ConfigError
 from retail.entrypoints.main import build_parser
+from retail.entrypoints.reconcile import Wiring, run
 from retail.ports.source import SourceUnavailableError
 from tests.usecases.ingest.test_reconcile import POS_A, World, day, line, total
 

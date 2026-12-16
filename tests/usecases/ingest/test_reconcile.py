@@ -11,9 +11,9 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from retail.application.ingest.reconcile import format_report, reconcile
 
 from retail.application.enrichment.message import encode_enriched
+from retail.application.ingest.reconcile import format_report, reconcile
 from retail.domain.models import Channel, ControlTotal, EnrichedLine, LineType, StoreRecord
 from retail.ports.source import StoreSnapshot
 from tests.fakes.bus import InMemoryBus
