@@ -105,4 +105,4 @@ Documentación técnica adicional: [`docs/referencia/bronze.md`](docs/referencia
 
 ## Documentación
 
-Índice en [`docs/readme.md`](docs/readme.md): [operación](docs/operacion.md), [arquitectura](docs/arquitectura.md), [modelo de datos](docs/modelo-de-datos.md), [verificación](docs/verificacion.md) y [API y dashboard](docs/api-y-dashboard.md).
+Índice en [`docs/README.md`](docs/README.md): [operación](docs/operacion.md), [arquitectura](docs/arquitectura.md), [modelo de datos](docs/modelo-de-datos.md), [verificación](docs/verificacion.md) y [API y dashboard](docs/api-y-dashboard.md).

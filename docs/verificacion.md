@@ -90,7 +90,7 @@ Los tests de datos incluyen `assert_pos_a_messages_accounted`, `assert_pos_b_row
 
 ## Resultados medidos
 
-Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simulando al evaluador: `deploy`, `stream`, `backfill` 10-01..10-20 y `run-day` de cada día moviendo el reloj. Cifras del autor ([README](../readme.md#verificación)):
+Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simulando al evaluador: `deploy`, `stream`, `backfill` 10-01..10-20 y `run-day` de cada día moviendo el reloj. Cifras del autor ([README](../README.md#verificación)):
 
 | Comprobación | Resultado |
 |---|---|

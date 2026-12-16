@@ -1,6 +1,6 @@
 # Documentación
 
-Índice de la documentación del proyecto. Si es la primera vez, lee el [readme](../readme.md) de la raíz (qué se ha decidido y por qué) y después lo que necesites de esta tabla.
+Índice de la documentación del proyecto. Si es la primera vez, lee el [readme](../README.md) de la raíz (qué se ha decidido y por qué) y después lo que necesites de esta tabla.
 
 ## Para quien evalúa
 
@@ -32,6 +32,6 @@ El enunciado original de la prueba está aislado en [enunciado/readme.md](enunci
 | Documento | Contenido | Para quién |
 |---|---|---|
 | [`../AGENTS.md`](../AGENTS.md) | Convenciones del repositorio: restricciones, TDD, commits, estilo | Quien contribuya |
-| [`../tests/fixtures/readme.md`](../tests/fixtures/readme.md) | Casos sucios cubiertos por los fixtures | Quien lea los tests |
+| [`../tests/fixtures/README.md`](../tests/fixtures/README.md) | Casos sucios cubiertos por los fixtures | Quien lea los tests |
 
 Contratos del kit (no se modifican): `contracts/serving-api.yaml`, `contracts/contract.json` y `contracts/sales-enriched.schema.json`.

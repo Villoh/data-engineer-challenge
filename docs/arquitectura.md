@@ -1,6 +1,6 @@
 # Arquitectura
 
-Cómo está organizado el código, qué regla de dependencias lo gobierna, cómo se hace cumplir y cómo se despliega en contenedores. Las decisiones de producto están en el [README](../readme.md); el modelo de datos, en [modelo-de-datos.md](modelo-de-datos.md); cómo se ejecuta, en [operacion.md](operacion.md).
+Cómo está organizado el código, qué regla de dependencias lo gobierna, cómo se hace cumplir y cómo se despliega en contenedores. Las decisiones de producto están en el [README](../README.md); el modelo de datos, en [modelo-de-datos.md](modelo-de-datos.md); cómo se ejecuta, en [operacion.md](operacion.md).
 
 `docs/referencia/plan.md` es el plan histórico: su texto hexagonal está superado por este documento y por [`AGENTS.md`](../AGENTS.md).
 
@@ -191,4 +191,4 @@ Los grupos de consumo llevan el prefijo `KAFKA_GROUP_PREFIX`:
 
 - `application` puede importar `domain` directamente sin pasar por `ports`: el contrato `layers` no es estricto.
 - La API arranca 4 procesos como máximo (`min(4, nº de CPU)`); cada uno mantiene su propio snapshot y consulta Snowflake por su cuenta (ver [api-y-dashboard.md](api-y-dashboard.md)).
-- El stream guarda en memoria una entrada por línea vista; está marcado con `# shortcut:` en `application/enrichment/service.py` y descrito en el [README](../readme.md#límites-conocidos).
+- El stream guarda en memoria una entrada por línea vista; está marcado con `# shortcut:` en `application/enrichment/service.py` y descrito en el [README](../README.md#límites-conocidos).

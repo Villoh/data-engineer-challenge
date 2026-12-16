@@ -302,7 +302,7 @@ Entregado: `pyproject.toml` + `uv.lock`, `config.py`, `python -m retail`, `domai
 | Q3 | Reconciliación: vista ↔ `sales.enriched`; gold ↔ control totals |
 | Q4 | `make load-test` (p95 < 300 ms) |
 | Q5 | `make selfcheck` y `make stop` limpio |
-| Q6 | Mover el enunciado a `docs/enunciado/readme.md` y escribir el `readme.md` propio |
+| Q6 | Mover el enunciado a `docs/enunciado/readme.md` y escribir el `README.md` propio |
 
 ## 10. Riesgos
 
@@ -328,6 +328,6 @@ MCP, CI, dbt incremental, DLQ en topic, autenticación en la API, observabilidad
 - [ ] `make load-test` con p95 < 300 ms
 - [ ] `lint-imports` y `dbt test` en verde
 - [ ] Reconciliación contra control totals sin diferencias
-- [ ] `readme.md` propio: cómo ejecutar, decisiones, qué falta y qué haría con más tiempo; uso de IA declarado
+- [ ] `README.md` propio: cómo ejecutar, decisiones, qué falta y qué haría con más tiempo; uso de IA declarado
 - [ ] Sin `.env`, claves ni secretos en el historial
 - [ ] Historial git con Conventional Commits en inglés

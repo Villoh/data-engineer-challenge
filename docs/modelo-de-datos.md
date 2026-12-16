@@ -159,7 +159,7 @@ La misma lógica existe dos veces, en SQL (`fct_sales_line.sql`) y en Python (`d
 
 ## Reglas que impuso el dato
 
-Medidas sobre el dataset de desarrollo (`source-system/data`, 42 días: 2026-10-01 a 2026-11-11) con un script local que no toca ningún servicio. Las cifras marcadas "README" son las medidas del autor en [readme.md](../readme.md).
+Medidas sobre el dataset de desarrollo (`source-system/data`, 42 días: 2026-10-01 a 2026-11-11) con un script local que no toca ningún servicio. Las cifras marcadas "README" son las medidas del autor en [README.md](../README.md).
 
 | Regla | Evidencia | Dónde | Test |
 |---|---|---|---|

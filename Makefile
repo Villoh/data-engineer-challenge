@@ -1,4 +1,4 @@
-# Contrato de ejecución de la prueba (ver readme.md).
+# Contrato de ejecución de la prueba (ver docs/enunciado/readme.md).
 # Cada objetivo delega en `python -m retail` o en docker compose; aquí no hay lógica.
 # Nuestros servicios viven en compose.app.yaml; el docker-compose.yaml del kit solo levanta origen y Kafka.
 
