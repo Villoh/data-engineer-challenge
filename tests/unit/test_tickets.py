@@ -155,7 +155,8 @@ def test_bytes_and_text_give_the_same_lines():
 
 
 def test_a_multi_line_ticket_keeps_every_line_number():
-    assert [line.line_no for line in lines_of(ticket_message("sale_str_amounts"))] == [1, 2, 3]
+    raw = ticket_message("sale_str_amounts")
+    assert [line.line_no for line in lines_of(raw)] == [s["line_no"] for s in json.loads(raw)["lines"]]
 
 
 # --- numbers are parsed by value into Decimal ---
