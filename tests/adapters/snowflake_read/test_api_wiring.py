@@ -43,7 +43,10 @@ def warehouse(monkeypatch, tmp_path):
             "AGG_MODEL_COUNTRY_DAY": [],
         }
     )
-    monkeypatch.setattr(snowflake.connector, "connect", lambda **_: db.connect())
+    db.connect_kwargs = []
+    monkeypatch.setattr(
+        snowflake.connector, "connect", lambda **kwargs: db.connect_kwargs.append(kwargs) or db.connect()
+    )
     return db
 
 
@@ -56,6 +59,9 @@ def test_serves_the_warehouse_through_the_real_adapter(warehouse):
     assert [s["store_code"] for s in stores["stores"]] == ["ES-MAD-001"]
     assert daily["totals"]["tickets"] == 2
     assert freshness["last_business_date"] == "2026-10-04"
+    assert {(kw["schema"], kw["session_parameters"]["QUERY_TAG"]) for kw in warehouse.connect_kwargs} == {
+        ("GOLD", "retail-api")
+    }
 
 
 def test_missing_snowflake_settings_fail_clearly_at_startup(monkeypatch):

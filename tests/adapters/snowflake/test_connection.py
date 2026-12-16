@@ -2,8 +2,8 @@ import pytest
 import snowflake.connector
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from retail.adapters.snowflake.connection import connect, load_private_key_der
 
-from retail.adapters.snowflake.read import connect, load_private_key_der
 from retail.config import SnowflakeSettings
 
 PASSPHRASE = "correct horse"
@@ -74,10 +74,10 @@ class TestConnect:
         monkeypatch.setattr(snowflake.connector, "connect", lambda **kwargs: calls.append(kwargs) or "conn")
         return calls
 
-    def test_key_pair_auth_on_the_gold_schema_with_a_query_tag(self, tmp_path, key, captured):
+    def test_key_pair_auth_on_the_given_layer_with_a_query_tag(self, tmp_path, key, captured):
         path = write_pem(tmp_path / "k.p8", key)
 
-        assert connect(settings(path)) == "conn"
+        assert connect(settings(path), schema="GOLD", query_tag="retail-api") == "conn"
 
         (kwargs,) = captured
         assert public_der(
@@ -93,12 +93,29 @@ class TestConnect:
             "session_parameters": {"QUERY_TAG": "retail-api"},
         }
 
-    def test_schema_takes_the_prefix(self, tmp_path, key, captured):
-        connect(settings(write_pem(tmp_path / "k.p8", key), prefix="API_"))
+    @pytest.mark.parametrize("layer", ["BRONZE", "SILVER", "GOLD"])
+    def test_schema_is_the_layer_behind_the_prefix(self, tmp_path, key, captured, layer):
+        path = write_pem(tmp_path / "k.p8", key)
 
-        assert captured[0]["schema"] == "API_GOLD"
+        connect(settings(path, prefix="API_"), schema=layer, query_tag="t")
+        connect(settings(path), schema=layer, query_tag="t")
+
+        assert [c["schema"] for c in captured] == [f"API_{layer}", layer]
+
+    def test_query_tag_is_the_callers(self, tmp_path, key, captured):
+        connect(settings(write_pem(tmp_path / "k.p8", key)), schema="BRONZE", query_tag="retail-ingest")
+
+        assert captured[0]["session_parameters"] == {"QUERY_TAG": "retail-ingest"}
+
+    def test_schema_and_tag_are_keyword_only(self, tmp_path, key):
+        with pytest.raises(TypeError):
+            connect(settings(write_pem(tmp_path / "k.p8", key)), "GOLD", "retail-api")
 
     def test_passphrase_is_used(self, tmp_path, key, captured):
-        connect(settings(write_pem(tmp_path / "k.p8", key, PASSPHRASE), passphrase=PASSPHRASE))
+        connect(
+            settings(write_pem(tmp_path / "k.p8", key, PASSPHRASE), passphrase=PASSPHRASE),
+            schema="GOLD",
+            query_tag="t",
+        )
 
         assert "private_key" in captured[0]
