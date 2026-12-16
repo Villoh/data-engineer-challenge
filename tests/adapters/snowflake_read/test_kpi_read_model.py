@@ -2,8 +2,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from retail.adapters.snowflake.read import SnowflakeKpiReadModel
 
+from retail.adapters.snowflake.read import SnowflakeKpiReadModel
 from retail.ports.kpis import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
 from tests.adapters.snowflake_read.fake_snowflake import FakeDatabase, ObjectDoesNotExist
 

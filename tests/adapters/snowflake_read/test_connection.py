@@ -2,8 +2,8 @@ import pytest
 import snowflake.connector
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from retail.adapters.snowflake.read import connect, load_private_key_der
 
+from retail.adapters.snowflake.read import connect, load_private_key_der
 from retail.config import SnowflakeSettings
 
 PASSPHRASE = "correct horse"
