@@ -305,8 +305,9 @@ class TestToolCatalogue:
                 assert prop.get("description"), f"{tool.name}.{name} has no description"
                 if name in ("date_from", "date_to"):
                     assert prop["type"] == "string" and prop["format"] == "date"
-                if name == "country":
-                    assert prop["enum"] == contract_countries
+                if name == "country":  # optional in list_stores: a union with null
+                    branches = prop.get("anyOf", [prop])
+                    assert [b["enum"] for b in branches if "enum" in b] == [contract_countries]
         limit = tools["get_top_products"].input_schema["properties"]["limit"]
         assert (limit["type"], limit["minimum"], limit["maximum"], limit["default"]) == ("integer", 1, 50, 10)
 
