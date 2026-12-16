@@ -5,6 +5,7 @@ Runs in a schema prefix of its own (the configured one plus a random suffix) and
 
 from __future__ import annotations
 
+import time
 import uuid
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -107,6 +108,32 @@ def test_loaded_exports_see_the_files_in_pos_b_lines(warehouse):
     warehouse.insert_new("POS_B_LINES", [row], ("SOURCE_FILE", "ROW_NO"))
 
     assert ("2026-10-06.csv.gz", "ab" * 32) in warehouse.loaded_exports()
+
+
+def test_fifty_thousand_rows_load_in_bulk_and_a_second_call_inserts_none(warehouse, capsys):
+    rows = [
+        {
+            "KAFKA_TOPIC": "pos-a.tickets",
+            "KAFKA_PARTITION": 0,
+            "KAFKA_OFFSET": offset,
+            "KAFKA_KEY": "ES-BCN-001",
+            "KAFKA_TIMESTAMP_MS": 1760000000000 + offset,
+            "SCHEMA_VERSION": "3",
+            "RAW_VALUE": f'{{"ticket_id":"ES-BCN-001-20261007-{offset:05d}","lines":[]}}' + " " * 800,
+        }
+        for offset in range(50_000)
+    ]
+    key = ("KAFKA_TOPIC", "KAFKA_PARTITION", "KAFKA_OFFSET")
+
+    started = time.perf_counter()
+    inserted = warehouse.insert_new("POS_A_MESSAGES", rows, key)
+    seconds = time.perf_counter() - started
+    again = warehouse.insert_new("POS_A_MESSAGES", rows, key)
+
+    with capsys.disabled():
+        print(f"\n[snowflake] insert_new of {len(rows)} rows took {seconds:.1f} s")
+    assert (inserted, again) == (50_000, 0)
+    assert seconds < 120
 
 
 def test_dbt_builds_the_models_on_the_bronze_tables_of_the_run(settings, warehouse, monkeypatch):

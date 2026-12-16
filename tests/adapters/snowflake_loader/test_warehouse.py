@@ -7,8 +7,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
-from retail.adapters.snowflake.loader import DEFAULT_SQL_DIR, SnowflakeWarehouse
 
+from retail.adapters.snowflake.loader import DEFAULT_SQL_DIR, SnowflakeWarehouse
 from retail.ports.warehouse import PipelineRun
 from tests.adapters.snowflake_loader.fake_connection import FakeDatabase, normalized
 
@@ -124,8 +124,7 @@ def test_rows_are_staged_in_bulk_and_inserted_by_one_statement_that_skips_existi
     assert staging != "POS_A_MESSAGES"
     (bulk,) = [s for s in db.statements if s.kind == "executemany"]
     assert bulk.sql == (
-        f"INSERT INTO {staging} (KAFKA_TOPIC, KAFKA_PARTITION, KAFKA_OFFSET, RAW_VALUE) "
-        "VALUES (%s, %s, %s, %s)"
+        f"INSERT INTO {staging} (KAFKA_TOPIC, KAFKA_PARTITION, KAFKA_OFFSET, RAW_VALUE) VALUES (?, ?, ?, ?)"
     )
     assert bulk.params == [tuple(row.values()) for row in rows]
 

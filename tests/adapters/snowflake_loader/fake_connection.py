@@ -66,7 +66,7 @@ class FakeCursor:
         self._rows = list(self._db.answers.pop(0)) if self._db.answers else []
         return self
 
-    def executemany(self, sql: str, seq_of_params: Sequence[Any]) -> FakeCursor:
+    def executemany(self, sql: str, seq_of_params: Sequence[Any], **driver_options: Any) -> FakeCursor:
         self._record(Statement("executemany", normalized(sql), [tuple(params) for params in seq_of_params]))
         return self
 

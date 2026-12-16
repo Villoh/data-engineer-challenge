@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +28,24 @@ def test_build_runs_dbt_run_on_the_project_and_nothing_else(tmp_path):
     assert argv[argv.index("--project-dir") + 1] == str(tmp_path)
     assert argv[argv.index("--profiles-dir") + 1] == str(tmp_path)
     assert not {"test", "build", "seed", "snapshot"} & set(argv)  # `dbt test` is run apart from the build
+
+
+def test_artefacts_and_logs_go_to_a_scratch_directory_that_is_removed_afterwards(tmp_path):
+    seen: list[Path] = []
+
+    def fake_dbt(argv):
+        target = Path(argv[argv.index("--target-path") + 1])
+        logs = Path(argv[argv.index("--log-path") + 1])
+        target.mkdir(parents=True)
+        seen.extend([target, logs])
+        return completed(0)
+
+    DbtTransformer(tmp_path, run=fake_dbt).build()
+
+    target, logs = seen
+    assert not target.is_relative_to(tmp_path)  # the project directory stays clean (it may be read-only)
+    assert not logs.is_relative_to(tmp_path)
+    assert not target.exists()
 
 
 def test_a_failing_run_raises_with_the_tail_of_the_output(tmp_path):
