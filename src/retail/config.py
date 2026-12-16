@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 DEV_SOURCE_API_KEY = "de-test-2026"
+DEFAULT_REJECTED_TOPIC = "sales.rejected"
 
 
 class ConfigError(RuntimeError):
@@ -79,6 +80,7 @@ class SourceSettings:
 class KafkaSettings:
     bootstrap_servers: str
     group_prefix: str
+    rejected_topic: str = DEFAULT_REJECTED_TOPIC
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> KafkaSettings:
@@ -86,4 +88,5 @@ class KafkaSettings:
         return cls(
             bootstrap_servers=_docker_aware(env, "KAFKA_BOOTSTRAP_SERVERS"),
             group_prefix=env.get("KAFKA_GROUP_PREFIX", ""),
+            rejected_topic=env.get("REJECTED_TOPIC") or DEFAULT_REJECTED_TOPIC,
         )
