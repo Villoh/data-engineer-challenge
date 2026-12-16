@@ -276,6 +276,60 @@ def test_invalid_parameters_are_a_request_error_not_a_retry():
     assert len(seen) == 1
 
 
+# --- bodies that are not what the API promises -----------------------------------------------------
+
+HTML_ERROR_PAGE = "<html><body>502 Bad Gateway</body></html>"
+DAY = date(2026, 10, 2)
+CALLS = {
+    "clock": lambda c: c.clock(),
+    "list_exports": lambda c: c.list_exports(DAY, DAY),
+    "store_snapshot": lambda c: c.store_snapshot(DAY),
+    "fx_rates": lambda c: c.fx_rates(DAY, DAY),
+    "control_totals": lambda c: c.control_totals(DAY),
+}
+
+
+def test_a_200_that_is_not_json_is_retried_like_a_transient_failure():
+    answers = iter([httpx.Response(200, text=HTML_ERROR_PAGE), httpx.Response(200, json={"files": []})])
+    client, seen = make_client(lambda r: next(answers))
+    assert client.list_exports(DAY, DAY) == []
+    assert len(seen) == 2
+
+
+def test_a_200_that_is_never_json_ends_as_source_unavailable():
+    client, seen = make_client(lambda r: httpx.Response(200, text=HTML_ERROR_PAGE), max_attempts=3)
+    with pytest.raises(SourceUnavailableError):
+        client.clock()
+    assert len(seen) == 3
+
+
+@pytest.mark.parametrize("call", CALLS.values(), ids=CALLS.keys())
+def test_json_of_an_unexpected_shape_is_a_request_error(call):
+    client, seen = make_client(lambda r: httpx.Response(200, json={"oops": True}))
+    with pytest.raises(SourceRequestError) as raised:
+        call(client)
+    assert raised.value.status == 200
+    assert "unexpected response shape" in str(raised.value)
+    assert len(seen) == 1  # the same answer would come back: not worth a retry
+
+
+def test_a_value_that_does_not_parse_is_a_request_error_too():
+    row = {
+        "store_code": "GB-LON-001",
+        "business_date": "2026-10-02",
+        "currency": "GBP",
+        "tickets": 1,
+        "sales_units": 1,
+        "sales_net": "not a number",
+        "returns_units": 0,
+        "returns_net": "0.00",
+    }
+    client, _ = make_client(lambda r: httpx.Response(200, json={"date": "2026-10-02", "stores": [row]}))
+    with pytest.raises(SourceRequestError) as raised:
+        client.control_totals(DAY)
+    assert raised.value.status == 200
+
+
 # --- downloads -----------------------------------------------------------------------------------
 
 PAYLOAD = b"\x1f\x8b compressed csv"
