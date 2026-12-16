@@ -93,6 +93,7 @@ Ownership (touch only your paths; ask the lead for anything else):
 | `web` | `web/` |
 
 Rules:
+- Tests follow the layers: `tests/unit` (domain), `tests/usecases/<module>`, `tests/adapters/<adapter>` (owned by whoever owns that adapter), `tests/contract`.
 - `ports/` and `domain/models.py` are contracts. Propose changes with `CONTRACT-CHANGE`; only the lead edits them.
 - Report to your parent with `hc send $PARENT "<message>"`. Format on one line:
   `[<TASK-ID>] <RED|DONE|BLOCKED|QUESTION|CONTRACT-CHANGE>: <summary>. Ref: <sha or path>`
