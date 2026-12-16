@@ -9,9 +9,9 @@ import pytest
 from retail.application.ingest.kafka_loader import load_kafka_messages
 from retail.domain.models import RejectReason
 from retail.domain.pii import redact_pii
+from tests.application.ingest.helpers import envelopes, publish
+from tests.application.ingest.memory_warehouse import InMemoryWarehouse
 from tests.fakes.bus import InMemoryBus
-from tests.usecases.ingest.helpers import envelopes, publish
-from tests.usecases.ingest.memory_warehouse import InMemoryWarehouse
 
 TICKETS, CATALOG = "pos-a.tickets", "catalog.products"
 GROUP = "ingest-test"

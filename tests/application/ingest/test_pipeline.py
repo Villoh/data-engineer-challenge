@@ -8,7 +8,7 @@ import pytest
 
 from retail.application.ingest.pipeline import backfill, deploy, run_day
 from retail.ports.source import SourceUnavailableError
-from tests.usecases.ingest.world import START_OF_TIME, TOPICS, Boom, World, d, ticking
+from tests.application.ingest.world import START_OF_TIME, TOPICS, Boom, World, d, ticking
 
 
 @pytest.fixture

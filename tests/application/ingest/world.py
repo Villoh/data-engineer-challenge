@@ -12,10 +12,10 @@ from itertools import count
 from retail.ports.events import EventStream
 from retail.ports.source import ControlTotal
 from retail.ports.warehouse import Transformer
+from tests.application.ingest.helpers import envelopes, export, fixture_fx, fixture_snapshots, publish
+from tests.application.ingest.memory_warehouse import InMemoryWarehouse
 from tests.fakes.bus import InMemoryBus
 from tests.fakes.source import FakeSource
-from tests.usecases.ingest.helpers import envelopes, export, fixture_fx, fixture_snapshots, publish
-from tests.usecases.ingest.memory_warehouse import InMemoryWarehouse
 
 TOPICS = ["pos-a.tickets", "catalog.products"]
 START_OF_TIME = datetime(2026, 10, 7, 12, 0, tzinfo=UTC)

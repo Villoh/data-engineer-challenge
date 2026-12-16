@@ -20,8 +20,8 @@ from retail.infrastructure.dbt import DbtTransformer
 from retail.infrastructure.snowflake.connection import connect
 from retail.infrastructure.snowflake.warehouse_writer import snowflake_warehouse
 from retail.ports.warehouse import PipelineRun
+from tests.application.ingest.helpers import FIXTURES
 from tests.fakes.bus import InMemoryBus
-from tests.usecases.ingest.helpers import FIXTURES
 
 pytestmark = pytest.mark.snowflake
 

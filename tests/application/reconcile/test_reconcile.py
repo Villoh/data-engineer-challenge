@@ -13,7 +13,7 @@ from decimal import Decimal
 import pytest
 
 from retail.application.enrichment.message import encode_enriched
-from retail.application.ingest.reconcile import format_report, reconcile
+from retail.application.reconcile import format_report, reconcile
 from retail.domain.models import Channel, ControlTotal, EnrichedLine, LineType, StoreRecord
 from retail.ports.source import StoreSnapshot
 from retail.ports.warehouse import SalesLineReader

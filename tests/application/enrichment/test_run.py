@@ -9,9 +9,7 @@ from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.service import EnrichmentService
 from retail.ports.events import PublishError
 from retail.presentation.stream import serve, terminate_on_sigterm
-from tests.fakes.bus import InMemoryBus
-from tests.unit.fixtures import ticket_message
-from tests.usecases.enrichment.support import (
+from tests.application.enrichment.support import (
     CATALOG,
     CATALOG_GROUP,
     ENRICHED,
@@ -23,6 +21,8 @@ from tests.usecases.enrichment.support import (
     publish_catalog,
     publish_ticket,
 )
+from tests.fakes.bus import InMemoryBus
+from tests.unit.fixtures import ticket_message
 
 
 class WatchedStream:

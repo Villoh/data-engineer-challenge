@@ -6,7 +6,7 @@ import pytest
 
 from retail.application.enrichment.reference import ReferenceFeed
 from retail.ports.source import SourceUnavailableError
-from tests.usecases.enrichment.support import FakeTime, SpySource
+from tests.application.enrichment.support import FakeTime, SpySource
 
 BCN = "ES-BCN-001"  # its region changes on 2026-10-19
 

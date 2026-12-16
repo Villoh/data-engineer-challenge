@@ -175,7 +175,7 @@ Pirámide:
 | Nivel | Qué | Dónde |
 |---|---|---|
 | Unitario | Dominio puro, casos reales del origen | `tests/unit/` |
-| Casos de uso | Con fakes de los puertos | `tests/usecases/` |
+| Casos de uso | Con fakes de los puertos | `tests/application/` |
 | Contrato | Respuestas de la API contra OpenAPI; mensajes contra JSON Schema | `tests/contract/` |
 | Arquitectura | `lint-imports` | `pyproject.toml` |
 | dbt | `dbt test` y unit tests de dbt | `dbt/` |

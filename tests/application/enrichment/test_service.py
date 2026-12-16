@@ -13,9 +13,7 @@ from retail.domain.models import RejectReason
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
 from retail.ports.events import PublishError
-from tests.fakes.bus import InMemoryBus
-from tests.unit.fixtures import catalog_messages, ticket_cases, ticket_message, ticket_messages
-from tests.usecases.enrichment.support import (
+from tests.application.enrichment.support import (
     CATALOG,
     CATALOG_GROUP,
     ENRICHED,
@@ -32,6 +30,8 @@ from tests.usecases.enrichment.support import (
     published,
     ticket_with,
 )
+from tests.fakes.bus import InMemoryBus
+from tests.unit.fixtures import catalog_messages, ticket_cases, ticket_message, ticket_messages
 
 SALE_KEY = "ES-VGO-001-20261007-00062-1"
 

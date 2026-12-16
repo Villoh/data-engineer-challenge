@@ -56,7 +56,7 @@ The full table is `docs/PLAN.md` section 1. Core rules:
 3. **Green:** the smallest implementation that passes. Commit `feat|fix(<scope>): ...`. **A green commit must not edit the tests of its red commit.** If a test is wrong, send `QUESTION`, then fix it in its own `test(<scope>)` commit explaining why.
 4. **Refactor:** commit `refactor(<scope>): ...` with tests still green.
 
-Test levels: `tests/unit` (domain, pure), `tests/usecases` (with fakes), `tests/contract` (OpenAPI and JSON Schema), `tests/parity`, `tests/integration` (`@pytest.mark.snowflake` skipped without credentials; `@pytest.mark.kafka` starts its own throwaway Redpanda container, never the kit's source), plus `dbt test`. A test that needs Snowflake or Kafka is never part of the default `make test`.
+Test levels: `tests/unit` (domain, pure), `tests/application` (with fakes), `tests/contract` (OpenAPI and JSON Schema), `tests/parity`, `tests/integration` (`@pytest.mark.snowflake` skipped without credentials; `@pytest.mark.kafka` starts its own throwaway Redpanda container, never the kit's source), plus `dbt test`. A test that needs Snowflake or Kafka is never part of the default `make test`.
 
 Fixtures are small, real-shaped and versioned. Cover the dirty cases: heartbeat, truncated JSON, v2 correction, duplicate, decimal comma, `qty=0`, return, midnight timezone crossing, weekend FX, price change, family change, region change, catalog delete.
 
@@ -94,7 +94,7 @@ Ownership (touch only your paths; ask the lead for anything else):
 | `web` | `web/` |
 
 Rules:
-- Tests follow the layers: `tests/unit` (domain), `tests/usecases/<module>`, `tests/infrastructure/<adapter>` (owned by whoever owns that adapter), `tests/contract`.
+- Tests follow the layers: `tests/unit` (domain), `tests/application/<module>`, `tests/infrastructure/<adapter>` (owned by whoever owns that adapter), `tests/contract`.
 - `ports/` and `domain/models.py` are contracts. Propose changes with `CONTRACT-CHANGE`; only the lead edits them.
 - Report to your parent with `hc send $PARENT "<message>"`. Format on one line:
   `[<TASK-ID>] <RED|DONE|BLOCKED|QUESTION|CONTRACT-CHANGE>: <summary>. Ref: <sha or path>`
@@ -136,7 +136,7 @@ Rules:
 ## Commands
 
 ```sh
-make test            # unit + usecases + contract + lint-imports, in a container
+make test            # unit + application + contract + lint-imports, in a container
 make dev-test        # same, with uv on the host (also ruff)
 make hooks           # enable the commit-msg hook (once per clone; worktrees share it)
 make source          # source system + Kafka from the kit

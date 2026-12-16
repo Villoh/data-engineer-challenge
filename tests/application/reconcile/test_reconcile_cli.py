@@ -8,7 +8,7 @@ from retail.config import ConfigError
 from retail.ports.source import SourceUnavailableError
 from retail.presentation.cli import build_parser
 from retail.presentation.reconcile import Wiring, run
-from tests.usecases.ingest.test_reconcile import POS_A, World, day, line, total
+from tests.application.reconcile.test_reconcile import POS_A, World, day, line, total
 
 
 def parse(*argv: str):

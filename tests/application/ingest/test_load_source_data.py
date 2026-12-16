@@ -14,9 +14,9 @@ from retail.application.ingest.source_loaders import (
     load_store_snapshots,
 )
 from retail.ports.source import ControlTotal, ExportFile, NotPublishedError
+from tests.application.ingest.helpers import FIXTURES, csv_lines, export, fixture_fx, fixture_snapshots
+from tests.application.ingest.memory_warehouse import InMemoryWarehouse
 from tests.fakes.source import FakeSource
-from tests.usecases.ingest.helpers import FIXTURES, csv_lines, export, fixture_fx, fixture_snapshots
-from tests.usecases.ingest.memory_warehouse import InMemoryWarehouse
 
 # --- store snapshots -----------------------------------------------------------------------------
 

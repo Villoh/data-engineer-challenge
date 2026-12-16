@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from retail.application.enrichment.message import encode_enriched
 from retail.domain.models import Channel, EnrichedLine, LineType
-from tests.usecases.enrichment.support import assert_conforms
+from tests.application.enrichment.support import assert_conforms
 
 LINE = EnrichedLine(
     ticket_id="ES-VGO-001-20261007-00062",
