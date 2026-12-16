@@ -77,7 +77,7 @@ forbidden_modules = ["retail.application", "retail.entrypoints"]
 [[tool.importlinter.contracts]]
 name = "Adapters are independent of each other"
 type = "independence"
-modules = ["retail.adapters.snowflake", "retail.adapters.kafka", "retail.adapters.source_http"]
+modules = ["retail.adapters.snowflake", "retail.adapters.kafka", "retail.adapters.source_http", "retail.adapters.dbt"]
 
 [[tool.importlinter.contracts]]
 name = "Inner layers use no I/O libraries"
