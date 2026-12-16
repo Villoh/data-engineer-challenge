@@ -7,10 +7,9 @@ import os
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import asdict
 from datetime import date
 from http import HTTPStatus
-from typing import Annotated, Literal
+from typing import Annotated
 
 import uvicorn
 from fastapi import FastAPI, Query, Request
@@ -18,11 +17,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound
+from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound, responses
+from retail.application.kpis.responses import DEFAULT_TOP_LIMIT, MAX_TOP_LIMIT, Country
 from retail.config import SnowflakeSettings
 from retail.ports.reading import KpiReadModel
 
-Country = Literal["ES", "FR", "MX", "PT", "GB"]  # the enum of the contract, not a data assumption
 From = Annotated[date, Query(alias="from")]
 # shortcut: worker count from the CPU count, capped at 4; tune it with the load test (A6)
 WORKERS = min(4, os.cpu_count() or 1)
@@ -83,43 +82,29 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
 
     @app.get("/v1/kpis/daily")
     async def country_daily(country: Country, from_: From, to: date):
-        result = service.country_daily(country, from_, to)
-        return {
-            "country": country,
-            "currency": "EUR",
-            "from": from_,
-            "to": to,
-            "days": result.days,
-            "totals": result.totals,
-        }
+        return responses.daily_kpis(service, country, from_, to)
 
     @app.get("/v1/stores/{store_code}/kpis")
     async def store_kpis(store_code: str, from_: From, to: date):
-        result = service.store_kpis(store_code, from_, to)
-        return {**asdict(result.store), "from": from_, "to": to, "days": result.days, "totals": result.totals}
+        return responses.store_kpis(service, store_code, from_, to)
 
     @app.get("/v1/products/top")
     async def top_products(
-        country: Country, from_: From, to: date, limit: Annotated[int, Query(ge=1, le=50)] = 10
+        country: Country,
+        from_: From,
+        to: date,
+        limit: Annotated[int, Query(ge=1, le=MAX_TOP_LIMIT)] = DEFAULT_TOP_LIMIT,
     ):
-        return {
-            "country": country,
-            "from": from_,
-            "to": to,
-            "items": service.top_products(country, from_, to, limit),
-        }
+        return responses.top_products(service, country, from_, to, limit)
 
     @app.get("/v1/meta/freshness")
     async def freshness():
-        result = service.freshness()
-        if result is None:
-            raise ReadModelUnavailable("nothing has been loaded into the warehouse yet")
-        return result
+        return responses.freshness(service)
 
     @app.get("/v1/stores")
     async def stores(country: Country | None = None):
         """Not in the contract: the store picker of the dashboard."""
-        return {"stores": service.stores(country)}
+        return responses.stores(service, country)
 
     return app
 
