@@ -84,13 +84,20 @@ def load_control_totals(source: SourceClient, warehouse: WarehouseWriter, start:
 
 def load_pos_b_exports(source: SourceClient, warehouse: WarehouseWriter, start: date, end: date) -> int:
     inserted = 0
+    loaded = warehouse.loaded_exports()
+    loaded_names = {name for name, _ in loaded}
     for export in source.list_exports(start, end):
+        if (export.file, export.sha256) in loaded:
+            continue
+        if export.file in loaded_names:
+            # shortcut: a file re-published under the same name is ignored, because the source publishes one
+            # immutable file per day. Upgrade by adding SOURCE_SHA256 to the key of POS_B_LINES.
+            log.warning("pos-b file published again with another sha256, ignored file=%s", export.file)
+            continue
         try:
             payload = source.download_export(export)
         except NotPublishedError:
             continue
-        # shortcut: a file re-published under the same name is ignored (its rows have the same keys); the
-        # source publishes one immutable file per day. Upgrade by adding SOURCE_SHA256 to the key.
         inserted += _insert(warehouse, "POS_B_LINES", _pos_b_rows(export, payload), ("SOURCE_FILE", "ROW_NO"))
     return inserted
 
