@@ -1,0 +1,15 @@
+version: 2
+
+# Bronze is loaded by Python (docs/BRONZE.md); dbt only reads it. Tables are created by sql/bronze.
+sources:
+  - name: bronze
+    # Same rule as macros/schema.sql: macros are not visible from property files.
+    schema: "{{ (env_var('SNOWFLAKE_SCHEMA_PREFIX', '') ~ 'BRONZE') | upper }}"
+    tables:
+      - name: pos_a_messages
+      - name: catalog_messages
+      - name: pos_b_lines
+      - name: store_snapshots
+      - name: fx_rates
+      - name: control_totals
+      - name: rejects

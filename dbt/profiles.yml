@@ -1,0 +1,16 @@
+# Key-pair auth, everything from the environment (see src/retail/config.py for the names).
+retail:
+  target: snowflake
+  outputs:
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
+      # Every model sets its own schema (macros/schema.sql); this one is only the default.
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA_PREFIX', '') }}SILVER"
+      threads: 4
