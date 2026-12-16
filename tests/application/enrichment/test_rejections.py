@@ -135,7 +135,7 @@ def test_an_unknown_store_is_published_only_once_its_day_is_settled(bus, sink):
 def test_a_ticket_with_several_lines_is_one_rejection_not_one_per_line(bus, sink):
     time, source = FakeTime(), SpySource(as_of=date(2026, 10, 8))
     service = started(bus, sink, source, time)
-    publish_ticket(bus, ticket_with("sale_str_amounts", store_code=UNKNOWN_STORE))
+    publish_ticket(bus, ticket_with("sale_str_amounts", store_code=UNKNOWN_STORE, ts="2026-10-07T16:27:51Z"))
     service.step()
 
     settle_a_day_later(service, source, time)
