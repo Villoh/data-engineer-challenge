@@ -91,6 +91,8 @@ class TestConnect:
             "database": "RETAIL_DB",
             "schema": "GOLD",
             "session_parameters": {"QUERY_TAG": "retail-api"},
+            # Server-side binding: executemany sends a batch as one staged file instead of inlined values.
+            "paramstyle": "qmark",
         }
 
     @pytest.mark.parametrize("layer", ["BRONZE", "SILVER", "GOLD"])

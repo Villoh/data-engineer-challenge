@@ -213,7 +213,7 @@ def test_record_run_writes_one_row_to_the_gold_audit_table():
     (statement,) = db.statements
     assert statement.sql == (
         "INSERT INTO PIPELINE_RUNS (RUN_ID, KIND, FROM_DATE, TO_DATE, LAST_BUSINESS_DATE, STARTED_AT, "
-        "FINISHED_AT, STATUS) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+        "FINISHED_AT, STATUS) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     )
     assert statement.params == (
         "abc123",
