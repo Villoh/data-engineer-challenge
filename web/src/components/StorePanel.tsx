@@ -2,10 +2,9 @@ import { useState } from "react";
 import type { Country, DateRange } from "../api/client";
 import { useStoreKpis, useStores } from "../api/hooks";
 import { formatInt, formatMoney, formatRate } from "../lib/format";
-import { gapSeries } from "../lib/series";
+import { Chart } from "./Chart";
 import { Field, KpiCard, Panel, selectClass } from "./Panel";
 import { ErrorState, KpiSkeleton, QueryBoundary } from "./QueryBoundary";
-import { TrendChart } from "./TrendChart";
 
 // Mounted with key={country}, so the chosen store resets when the country changes.
 export function StorePanel({ country, range }: { country: Country; range: DateRange }) {
@@ -59,10 +58,11 @@ export function StorePanel({ country, range }: { country: Country; range: DateRa
                   hint={`${formatInt(totals.returns_units)} units returned`}
                 />
               </div>
-              <TrendChart
+              <Chart
                 title={`Daily sales (${currency})`}
                 kind="area"
-                data={gapSeries(days, (d) => d.sales_net_local)}
+                days={days}
+                pick={(d) => d.sales_net_local}
                 format={(v) => formatMoney(v, currency)}
               />
             </div>

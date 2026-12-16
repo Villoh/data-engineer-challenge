@@ -1,11 +1,10 @@
 import type { Country, DateRange } from "../api/client";
 import { useCountryKpis } from "../api/hooks";
 import { formatInt, formatMoney } from "../lib/format";
-import { gapSeries } from "../lib/series";
+import { Chart } from "./Chart";
 import { DailyTable } from "./DailyTable";
 import { KpiCard, Panel } from "./Panel";
 import { KpiSkeleton, QueryBoundary } from "./QueryBoundary";
-import { TrendChart } from "./TrendChart";
 
 export function CountryPanel({ country, range }: { country: Country; range: DateRange }) {
   const query = useCountryKpis({ country, ...range });
@@ -27,16 +26,18 @@ export function CountryPanel({ country, range }: { country: Country; range: Date
               <KpiCard label="Units" value={formatInt(totals.sales_units)} hint="Sold" />
             </div>
             <div className="grid gap-6 lg:grid-cols-2">
-              <TrendChart
+              <Chart
                 title="Daily sales (EUR)"
                 kind="area"
-                data={gapSeries(days, (d) => d.sales_net_eur)}
+                days={days}
+                pick={(d) => d.sales_net_eur}
                 format={(v) => formatMoney(v, "EUR")}
               />
-              <TrendChart
+              <Chart
                 title="Daily returns (EUR)"
                 kind="bar"
-                data={gapSeries(days, (d) => d.returns_net_eur)}
+                days={days}
+                pick={(d) => d.returns_net_eur}
                 format={(v) => formatMoney(v, "EUR")}
               />
             </div>
