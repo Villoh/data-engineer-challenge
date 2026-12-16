@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 
 import pytest
@@ -118,6 +119,16 @@ def test_the_default_wiring_reports_missing_snowflake_settings(monkeypatch):
     clean_env(monkeypatch)
 
     assert run(parse("deploy")) == 2
+
+
+def test_our_logs_are_info_but_the_libraries_stay_quiet(world):
+    logging.getLogger("retail").setLevel(logging.NOTSET)
+
+    run(parse("deploy"), wiring=wiring(world))
+
+    # The Snowflake driver logs every query at INFO: only our own loggers are lowered to INFO.
+    assert logging.getLogger("retail").level == logging.INFO
+    assert logging.getLogger("snowflake.connector").getEffectiveLevel() >= logging.WARNING
 
 
 def test_missing_configuration_exits_with_the_usage_code(world):
