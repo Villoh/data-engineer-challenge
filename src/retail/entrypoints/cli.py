@@ -11,12 +11,12 @@ from datetime import date
 Handler = Callable[[argparse.Namespace], int]
 
 _MODULES = {
-    "deploy": "retail.presentation.pipeline",
-    "backfill": "retail.presentation.pipeline",
-    "run-day": "retail.presentation.pipeline",
-    "stream": "retail.presentation.stream",
-    "reconcile": "retail.presentation.reconcile",
-    "api": "retail.presentation.api",
+    "deploy": "retail.entrypoints.pipeline",
+    "backfill": "retail.entrypoints.pipeline",
+    "run-day": "retail.entrypoints.pipeline",
+    "stream": "retail.entrypoints.stream",
+    "reconcile": "retail.entrypoints.reconcile",
+    "api": "retail.entrypoints.api",
 }
 
 

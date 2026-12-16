@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 from retail.config import ConfigError
+from retail.entrypoints.cli import build_parser
+from retail.entrypoints.reconcile import Wiring, run
 from retail.ports.source import SourceUnavailableError
-from retail.presentation.cli import build_parser
-from retail.presentation.reconcile import Wiring, run
 from tests.application.reconcile.test_reconcile import POS_A, World, day, line, total
 
 

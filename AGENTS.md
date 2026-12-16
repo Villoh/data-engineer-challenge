@@ -21,7 +21,7 @@ Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, s
 
 ```
 src/retail/
-  presentation/    cli.py pipeline.py stream.py api.py reconcile.py   start the process, wire the pieces. no business logic
+  entrypoints/    cli.py pipeline.py stream.py api.py reconcile.py   start the process, wire the pieces. no business logic
   application/     use cases (ingest, enrichment, kpis, reconcile)    depend on domain + ports
   ports/           abstract base classes for external I/O (the interfaces infrastructure implements)
   domain/          pure rules and models                              stdlib only
@@ -31,7 +31,7 @@ dbt/             silver + gold models (outside the layers)
 web/             React dashboard (outside the layers)
 ```
 
-Dependency rule: `presentation > application > ports > domain`. `infrastructure` implements `ports` and may use `domain`. `domain`, `ports` and `application` never import `infrastructure`, `snowflake`, `confluent_kafka`, `fastapi`, `httpx` or `uvicorn`, nor `retail.config`. Infrastructure never imports `application` or `presentation`, and its technologies (`snowflake`, `kafka`, `source_http`, `dbt`) never import each other.
+Dependency rule: `entrypoints > application > ports > domain`. `infrastructure` implements `ports` and may use `domain`. `domain`, `ports` and `application` never import `infrastructure`, `snowflake`, `confluent_kafka`, `fastapi`, `httpx` or `uvicorn`, nor `retail.config`. Infrastructure never imports `application` or `entrypoints`, and its technologies (`snowflake`, `kafka`, `source_http`, `dbt`) never import each other.
 
 **Enforced by `import-linter`** (`lint-imports`, configured in `pyproject.toml`, part of `make test`). A violation fails the build. Do not weaken a contract to make code pass; fix the code or ask the lead.
 
@@ -90,9 +90,9 @@ Ownership (touch only your paths; ask the lead for anything else):
 | `lead` | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `config.py`, `ports/`, `domain/models.py`, `docs/`, `AGENTS.md` |
 | `domain` | `domain/` (except `models.py`), `tests/unit/` |
 | `dbt` | `dbt/`, `sql/` |
-| `ingest` | `application/ingest/`, `application/reconcile.py`, `infrastructure/source_http/`, `infrastructure/snowflake/warehouse_writer.py`, `infrastructure/snowflake/sales_line_reader.py`, `infrastructure/dbt/`, `presentation/pipeline.py`, `presentation/reconcile.py` |
-| `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` |
-| `api` | `application/kpis/`, `infrastructure/snowflake/kpi_reader.py`, `presentation/api.py` |
+| `ingest` | `application/ingest/`, `application/reconcile.py`, `infrastructure/source_http/`, `infrastructure/snowflake/warehouse_writer.py`, `infrastructure/snowflake/sales_line_reader.py`, `infrastructure/dbt/`, `entrypoints/pipeline.py`, `entrypoints/reconcile.py` |
+| `stream` | `application/enrichment/`, `infrastructure/kafka/`, `entrypoints/stream.py` |
+| `api` | `application/kpis/`, `infrastructure/snowflake/kpi_reader.py`, `entrypoints/api.py` |
 | `web` | `web/` |
 
 Rules:

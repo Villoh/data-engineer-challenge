@@ -1,5 +1,5 @@
 import sys
 
-from retail.presentation.cli import main
+from retail.entrypoints.cli import main
 
 sys.exit(main())

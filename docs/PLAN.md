@@ -49,7 +49,7 @@ Medidos sobre `source-system/data`. **El dataset de evaluación es otro**: ningu
 
 ## 2. Arquitectura
 
-> **Actualización.** Este apartado recoge el diseño inicial (hexagonal ligero). La estructura final es en capas, con puertos como clases abstractas que la infraestructura hereda: `presentation > application > ports > domain` e `infrastructure` (antes `entrypoints` y `adapters`). Está descrita en `AGENTS.md`; lo de aquí abajo queda como registro de la decisión original.
+> **Actualización.** Este apartado recoge el diseño inicial (hexagonal ligero). La estructura final es en capas, con puertos como clases abstractas que la infraestructura hereda: `entrypoints > application > ports > domain` e `infrastructure` (antes `adapters`). Está descrita en `AGENTS.md`; lo de aquí abajo queda como registro de la decisión original.
 
 ### 2.1 Vista general
 
@@ -85,7 +85,7 @@ src/retail/
   ports/         # typing.Protocol de I/O externo
   application/   # casos de uso. Solo conocen domain y ports
   infrastructure/      # snowflake/, source_http/, kafka/  (implementan ports)
-  presentation/   # cli.py, stream.py, api.py. Componen y arrancan; sin lógica
+  entrypoints/   # cli.py, stream.py, api.py. Componen y arrancan; sin lógica
   config.py      # única lectura de variables de entorno
 ```
 
@@ -111,7 +111,7 @@ dbt (silver/gold) **queda fuera del hexágono**: es SQL y se valida con tests de
 4. **independence:** `adapters.snowflake`, `adapters.kafka` y `adapters.source_http` no se importan entre sí.
 5. **forbidden externos:** `domain`, `ports` y `application` no importan `snowflake`, `confluent_kafka`, `fastapi`, `httpx`, `uvicorn`.
 
-Una violación rompe el build. Además, el revisor comprueba que `presentation/*` no contiene lógica de negocio.
+Una violación rompe el build. Además, el revisor comprueba que `entrypoints/*` no contiene lógica de negocio.
 
 ### 2.4 Lógica duplicada: riesgo principal
 
@@ -211,9 +211,9 @@ Dentro de un módulo las tareas son **secuenciales**. Se añaden agentes efímer
 | `lead` (esta sesión) | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `src/retail/config.py`, `src/retail/ports/`, `src/retail/domain/models.py`, `docs/`, `AGENTS.md` | X, Q |
 | `domain` | `src/retail/domain/` (salvo `models.py`), `tests/unit/` | D |
 | `dbt` | `dbt/`, `sql/`, `tests/parity/` (con `lead`) | W |
-| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/warehouse_writer.py/`, `presentation/pipeline.py` | I |
-| `stream` | `application/enrichment/`, `infrastructure/kafka/`, `presentation/stream.py` | S |
-| `api` | `application/kpis/`, `infrastructure/snowflake/kpi_reader.py/`, `presentation/api.py` | A |
+| `ingest` | `application/ingest/`, `infrastructure/source_http/`, `infrastructure/snowflake/warehouse_writer.py/`, `entrypoints/pipeline.py` | I |
+| `stream` | `application/enrichment/`, `infrastructure/kafka/`, `entrypoints/stream.py` | S |
+| `api` | `application/kpis/`, `infrastructure/snowflake/kpi_reader.py/`, `entrypoints/api.py` | A |
 | `web` | `web/` | F |
 
 Reglas:

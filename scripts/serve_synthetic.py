@@ -19,8 +19,8 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI
 
+from retail.entrypoints.api import WORKERS, create_app
 from retail.ports.reading import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
-from retail.presentation.api import WORKERS, create_app
 
 MODELS_PER_COUNTRY = (
     4000  # a constant: uvicorn workers are fresh processes and the factory takes no arguments

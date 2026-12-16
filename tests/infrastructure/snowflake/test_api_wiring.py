@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from retail.config import ConfigError
-from retail.presentation.api import app_from_env
+from retail.entrypoints.api import app_from_env
 from tests.infrastructure.snowflake.fake_snowflake import FakeDatabase
 
 ENV = {

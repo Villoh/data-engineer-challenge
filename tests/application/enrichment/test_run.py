@@ -7,8 +7,8 @@ import pytest
 
 from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.service import EnrichmentService
+from retail.entrypoints.stream import serve, terminate_on_sigterm
 from retail.ports.events import PublishError
-from retail.presentation.stream import serve, terminate_on_sigterm
 from tests.application.enrichment.support import (
     CATALOG,
     CATALOG_GROUP,
