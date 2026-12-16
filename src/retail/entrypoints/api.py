@@ -24,6 +24,8 @@ from retail.ports.kpis import KpiReadModel
 
 Country = Literal["ES", "FR", "MX", "PT", "GB"]  # the enum of the contract, not a data assumption
 From = Annotated[date, Query(alias="from")]
+# shortcut: worker count from the CPU count, capped at 4; tune it with the load test (A6)
+WORKERS = min(4, os.cpu_count() or 1)
 
 
 def _problem(status: int, detail: str, title: str | None = None) -> JSONResponse:
@@ -136,9 +138,7 @@ def app_from_env() -> FastAPI:
 
 
 def run(_: argparse.Namespace) -> int:
-    # shortcut: worker count from the CPU count, capped at 4; tune it with the load test (A6)
-    workers = min(4, os.cpu_count() or 1)
     uvicorn.run(
-        "retail.entrypoints.api:app_from_env", factory=True, host="0.0.0.0", port=5000, workers=workers
+        "retail.entrypoints.api:app_from_env", factory=True, host="0.0.0.0", port=5000, workers=WORKERS
     )
     return 0
