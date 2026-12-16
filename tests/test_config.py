@@ -1,0 +1,63 @@
+import pytest
+
+from retail.config import ConfigError, KafkaSettings, SnowflakeSettings, SourceSettings
+
+SF_ENV = {
+    "SNOWFLAKE_ACCOUNT": "org-acc",
+    "SNOWFLAKE_USER": "DE_SVC",
+    "SNOWFLAKE_PRIVATE_KEY_PATH": "/run/secrets/rsa_key.p8",
+    "SNOWFLAKE_ROLE": "DE_CANDIDATE",
+    "SNOWFLAKE_WAREHOUSE": "DE_WH",
+    "SNOWFLAKE_DATABASE": "DE_TEST",
+}
+
+
+def test_snowflake_reads_required_and_defaults_optional():
+    s = SnowflakeSettings.from_env(SF_ENV)
+    assert (s.account, s.user, s.database) == ("org-acc", "DE_SVC", "DE_TEST")
+    assert s.private_key_passphrase is None
+    assert s.schema_prefix == ""
+
+
+def test_snowflake_empty_passphrase_is_none_and_prefix_is_read():
+    s = SnowflakeSettings.from_env({**SF_ENV, "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE": "", "SNOWFLAKE_SCHEMA_PREFIX": "DOMAIN_"})
+    assert s.private_key_passphrase is None
+    assert s.schema_prefix == "DOMAIN_"
+
+
+def test_missing_variable_is_named_in_the_error():
+    env = {k: v for k, v in SF_ENV.items() if k != "SNOWFLAKE_USER"}
+    with pytest.raises(ConfigError, match="SNOWFLAKE_USER"):
+        SnowflakeSettings.from_env(env)
+
+
+def test_source_api_key_defaults_to_the_documented_dev_key():
+    s = SourceSettings.from_env({"SOURCE_BASE_URL": "http://localhost:3001"})
+    assert s.base_url == "http://localhost:3001"
+    assert s.api_key == "de-test-2026"
+
+
+def test_inside_docker_the_docker_variants_win():
+    env = {
+        "RETAIL_IN_DOCKER": "1",
+        "SOURCE_BASE_URL": "http://localhost:3001",
+        "SOURCE_BASE_URL_DOCKER": "http://host.docker.internal:3001",
+        "KAFKA_BOOTSTRAP_SERVERS": "localhost:19092",
+        "KAFKA_BOOTSTRAP_SERVERS_DOCKER": "host.docker.internal:29092",
+    }
+    assert SourceSettings.from_env(env).base_url == "http://host.docker.internal:3001"
+    assert KafkaSettings.from_env(env).bootstrap_servers == "host.docker.internal:29092"
+
+
+def test_inside_docker_falls_back_to_plain_variable_when_no_docker_variant():
+    env = {"RETAIL_IN_DOCKER": "1", "KAFKA_BOOTSTRAP_SERVERS": "broker:9092"}
+    assert KafkaSettings.from_env(env).bootstrap_servers == "broker:9092"
+
+
+def test_outside_docker_the_plain_variables_win():
+    env = {"KAFKA_BOOTSTRAP_SERVERS": "localhost:19092", "KAFKA_BOOTSTRAP_SERVERS_DOCKER": "x:1"}
+    assert KafkaSettings.from_env(env).bootstrap_servers == "localhost:19092"
+
+
+def test_kafka_group_prefix_default_is_empty():
+    assert KafkaSettings.from_env({"KAFKA_BOOTSTRAP_SERVERS": "a:1"}).group_prefix == ""
