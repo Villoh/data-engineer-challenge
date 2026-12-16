@@ -92,3 +92,11 @@ name = "Inner layers do not read configuration"
 type = "forbidden"
 source_modules = ["retail.domain", "retail.ports", "retail.application"]
 forbidden_modules = ["retail.config"]
+
+[[tool.importlinter.contracts]]
+name = "The MCP SDK is confined to its entrypoint"
+type = "forbidden"
+source_modules = ["retail"]
+forbidden_modules = ["mcp"]
+allow_indirect_imports = true
+ignore_imports = ["retail.entrypoints.mcp -> mcp"]
