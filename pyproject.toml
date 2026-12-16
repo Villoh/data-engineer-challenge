@@ -44,6 +44,10 @@ extend-exclude = ["source-system", "selfcheck", "platform", "setup", "contracts"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Hand-run dev tool, not application code.
+"scripts/*" = ["E501", "B905", "E731", "SIM"]
+
 [tool.importlinter]
 root_package = "retail"
 include_external_packages = true
