@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Conventional Commits in English, plus the Task:/Agent: trailers used for tracing (see AGENTS.md).
+set -euo pipefail
+
+msg_file="$1"
+body="$(grep -v '^#' "$msg_file")"
+subject="$(printf '%s\n' "$body" | head -n1)"
+
+types='feat|fix|test|refactor|docs|build|chore|perf'
+re="^($types)(\\([a-z0-9-]+\\))?!?: [^ ].*[^.]$"
+
+fail() { echo "commit-msg: $1" >&2; exit 1; }
+
+[[ "$subject" =~ $re ]] || fail "subject must be '<type>(<scope>): <subject>' with type in: $types, no trailing period"
+(( ${#subject} <= 72 )) || fail "subject is longer than 72 characters (${#subject})"
+printf '%s\n' "$body" | grep -qE '^Task: .+' || fail "missing 'Task: <id>' trailer"
+printf '%s\n' "$body" | grep -qE '^Agent: .+' || fail "missing 'Agent: <name>' trailer"
