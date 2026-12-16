@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 
 from retail.application.kpis.errors import InvalidParams, ReadModelUnavailable, StoreNotFound
@@ -52,6 +54,19 @@ class KpiService:
     def poll(self, stop: threading.Event, interval: float) -> None:
         while not stop.wait(interval):
             self.try_refresh()
+
+    @contextmanager
+    def running(self, interval: float) -> Iterator[None]:
+        """First load now (a failing one does not stop the caller), then a poller until the block ends."""
+        self.try_refresh()
+        stop = threading.Event()
+        poller = threading.Thread(target=self.poll, args=(stop, interval), name="kpi-poller", daemon=True)
+        poller.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            poller.join()
 
     def _loaded(self) -> Snapshot:
         if self._snapshot is None:

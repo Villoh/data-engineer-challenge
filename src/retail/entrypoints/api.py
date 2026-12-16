@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -37,15 +36,8 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        service.try_refresh()
-        stop = threading.Event()
-        poller = threading.Thread(
-            target=service.poll, args=(stop, poll_interval), name="kpi-poller", daemon=True
-        )
-        poller.start()
-        yield
-        stop.set()
-        poller.join()
+        with service.running(poll_interval):
+            yield
 
     app = FastAPI(title="Retail KPIs API", lifespan=lifespan)
 
