@@ -90,3 +90,14 @@ class KafkaSettings:
             group_prefix=env.get("KAFKA_GROUP_PREFIX", ""),
             rejected_topic=env.get("REJECTED_TOPIC") or DEFAULT_REJECTED_TOPIC,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class McpSettings:
+    allowed_hosts: tuple[str, ...]  # host names (not IPs) besides localhost that may reach the MCP server
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> McpSettings:
+        env = os.environ if env is None else env
+        names = (name.strip() for name in env.get("MCP_ALLOWED_HOSTS", "").split(","))
+        return cls(allowed_hosts=tuple(name for name in names if name))
