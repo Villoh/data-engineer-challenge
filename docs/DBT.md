@@ -46,15 +46,14 @@ Rules worth knowing:
 
 The silver and `agg_store_day` rules were re-implemented in Python on the development data and compared with `/v1/control-totals`: 1608 store-days, no difference in units, local net amounts and returns. `tickets` = distinct tickets with at least one SALE line. The unknown store `XX-TST-999` appears in pos-a, in no snapshot and no control total: it is rejected as `UNKNOWN_STORE`. EUR amounts could not be checked this way (control totals are local).
 
-## Not confirmed on real Snowflake
+## Verified on Snowflake (empty bronze) and what is still open
 
-Nothing in this project has run against Snowflake yet. Only `dbt parse` and the offline tests ran. First things to look at if something fails:
-- **Unit tests** need the models built once (`dbt run --empty`) and read column types from them. YAML fixtures use `rows: []` for unused inputs.
-- **JSON to number**: `line:net_amount::string` of a float variant, `try_to_number('1.0')` for a quantity, `try_to_timestamp_tz` on `...Z` strings (`macros/parsing.sql`).
-- **`convert_timezone`** in three-argument form on `TIMESTAMP_NTZ` (silver lines): pos-a UTC to local date, pos-b local to UTC.
-- **`last_value(... ignore nulls)`** and `generator(rowcount => 20000)` in `fct_fx_rate`.
-- **Division scale**: `NUMBER(18,4) / NUMBER(18,8)` followed by `ROUND(., 2)`; half-up edge cases (`x.xx5`) are covered by a unit test, not by real data.
-- **`information_schema.columns`** test (`assert_gold_serving_contract`): expects `TEXT`, `DATE`, `NUMBER` with precision and scale; the schema is taken from `agg_store_day`.
+Run on `DE_TEST`: `sql/` DDL, `dbt run` (16/16 models, also on empty bronze), the 35 unit tests and the 130 data tests all pass. The unit tests exercise the real Snowflake functions on fixtures: JSON string and float amounts, `convert_timezone`, `last_value ... ignore nulls` (it needs an explicit frame, see `fct_fx_rate`), the half-up rounding of `x.xx5`, `QUALIFY` fallbacks. `assert_gold_serving_contract` is the one data test that is not vacuous on empty data: it compares the real column names, order and NUMBER types of the serving objects.
+
+Still open, because bronze was empty:
+- **Row-based data tests are vacuous**: `not_null`, `unique_combination`, `accepted_values`, `relationships`, `assert_pos_a_messages_accounted`, `assert_pos_b_rows_accounted`, `assert_no_line_lost_in_fct_sales_line` and `assert_gold_matches_control_totals` pass trivially. They mean something only after a backfill.
+- **Real-data shapes** not covered by fixtures: `try_to_number('1.0')` for a quantity, `try_to_timestamp_tz` on every exported_at format, timestamps of pos-b with fractions.
 - **pos-b duplicates** have no version: the latest export wins, then the later row. If duplicates differ in value, that choice matters.
 - **Store timezone** is taken from the latest snapshot and assumed constant; store attributes absent from later snapshots keep their last version as current.
-- `PIPELINE_RUNS` created earlier with `TIMESTAMP_TZ` is not altered by `CREATE TABLE IF NOT EXISTS`; drop it once (it is empty before the first run).
+- **EUR amounts** have no independent reference (control totals are local).
+- `PIPELINE_RUNS` created earlier with `TIMESTAMP_TZ` is not altered by `CREATE TABLE IF NOT EXISTS`; drop it once.
