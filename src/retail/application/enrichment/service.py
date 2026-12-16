@@ -26,14 +26,15 @@ type LineKey = tuple[str, int]
 
 @dataclass(slots=True)
 class _Unsettled:
-    """A line whose business day the source may not have published yet.
+    """A line that may still change: its business day may not be published yet, or its SKU may not be
+    in the catalog yet (the source can publish a catalog insert days after the sales of that SKU).
 
-    `enriched` is what was published meanwhile, None when the line could not be enriched yet.
+    `last` is the outcome of the latest attempt: what was published, or why nothing was.
     """
 
     line: TicketLine
     ref: str
-    enriched: EnrichedLine | None
+    last: EnrichedLine | Rejection | None = None
 
 
 def _ref(message: Message) -> str:
@@ -63,8 +64,16 @@ class EnrichmentService:
         # topic) if the stream must run for months over millions of lines.
         self._versions: dict[LineKey, tuple[int, datetime]] = {}
         self._unsettled: dict[LineKey, _Unsettled] = {}
+        self._overflowed = False
         self.published = 0
         self.rejected: Counter[RejectReason] = Counter()
+
+    @property
+    def waiting_for_product(self) -> int:
+        return sum(
+            isinstance(item.last, Rejection) and item.last.reason is RejectReason.UNKNOWN_PRODUCT
+            for item in self._unsettled.values()
+        )
 
     def start(self) -> None:
         self._reference.load()
@@ -76,15 +85,18 @@ class EnrichmentService:
         # Tickets first, catalog second: the source flushes a catalog event before any ticket that
         # needs it, so a ticket read now always finds its catalog events once the topic is drained.
         reference_moved = self._reference.refresh()
-        self._apply_catalog()
+        changed_skus = self._apply_catalog()
         before = self.published
-        if reference_moved:
-            self._resettle()
+        if reference_moved or changed_skus:
+            self._resettle(None if reference_moved else changed_skus)
         self._process(messages)
         if self.published > before:
             self._publisher.flush()
-        if self._unsettled:
+        # A line that is not committed past is recomputed by the replay after a restart.
+        if self._unsettled or self._overflowed:
             logger.info("unsettled lines=%d as_of=%s", len(self._unsettled), self._reference.as_of)
+            if waiting := self.waiting_for_product:
+                logger.warning("awaiting product in the catalog lines=%d", waiting)
         else:
             self._tickets.commit()
 
@@ -92,8 +104,10 @@ class EnrichmentService:
         self._tickets.close()
         self._catalog.close()
 
-    def _apply_catalog(self) -> None:
+    def _apply_catalog(self) -> set[str]:
+        """Apply every pending catalog change. Returns the SKUs it touched."""
         # The catalog group never commits, so every start replays the topic from the beginning.
+        changed: set[str] = set()
         while not self._catalog.caught_up():
             for message in self._catalog.poll(timeout_s=self._poll_timeout_s):
                 change = parse_catalog_change(message.value or b"")
@@ -101,6 +115,8 @@ class EnrichmentService:
                     self._reject(change, _ref(message))
                 else:
                     self._reference.products.apply(change)
+                    changed.add(change.sku)
+        return changed
 
     def _process(self, messages: list[Message]) -> None:
         refs: dict[TicketLine, str] = {}
@@ -118,41 +134,35 @@ class EnrichmentService:
                 continue  # a redelivery or an older version than the one we already handled
             self._versions[key] = (line.version, line.exported_at)
             self._unsettled.pop(key, None)
-            self._handle(_Unsettled(line, refs[line], None))
-
-    def _handle(self, item: _Unsettled) -> None:
-        result = enrich_line(item.line, self._reference.data)
-        settled = self._is_settled(item.line)
-        if isinstance(result, Rejection):
-            if settled:
-                self._reject(result, item.ref)
-            else:
+            item = _Unsettled(line, refs[line])
+            if self._evaluate(item):
                 self._keep(item)
-            return
-        self._publish(result)
-        if not settled:
-            item.enriched = result
-            self._keep(item)
 
-    def _resettle(self) -> None:
-        """The source clock moved: lines enriched with partial reference data get the complete one."""
+    def _resettle(self, skus: set[str] | None) -> None:
+        """The source clock or the catalog moved: lines enriched with partial reference data get the complete
+        one. `skus` limits it to the lines of those SKUs; None means every line."""
         for key, item in list(self._unsettled.items()):
-            result = enrich_line(item.line, self._reference.data)
-            settled = self._is_settled(item.line)
-            if isinstance(result, Rejection):
-                if settled:
-                    self._reject(result, item.ref)
-                    del self._unsettled[key]
-                continue
-            if result != item.enriched:
-                self._publish(result)
-                item.enriched = result
-            if settled:
+            if (skus is None or item.line.sku in skus) and not self._evaluate(item):
                 del self._unsettled[key]
+
+    def _evaluate(self, item: _Unsettled) -> bool:
+        """Publish what the line is now, if it changed. True when it must be kept for a later retry."""
+        result = enrich_line(item.line, self._reference.data)
+        if isinstance(result, Rejection):
+            # Never final for a SKU: its catalog insert may simply not be published yet.
+            if result.reason is not RejectReason.UNKNOWN_PRODUCT and self._is_settled(item.line):
+                self._reject(result, item.ref)
+                return False
+        elif result != item.last:
+            self._publish(result)
+        item.last = result
+        return isinstance(result, Rejection) or not self._is_settled(item.line)
 
     def _keep(self, item: _Unsettled) -> None:
         if len(self._unsettled) >= self._max_unsettled:
-            logger.warning("unsettled set is full, this line will not be corrected ref=%s", item.ref)
+            # Not tracked, so not corrected or retried: nothing is committed again until a restart replays it.
+            logger.warning("unsettled set is full, this line is not tracked ref=%s", item.ref)
+            self._overflowed = True
             return
         self._unsettled[(item.line.ticket_id, item.line.line_no)] = item
 
