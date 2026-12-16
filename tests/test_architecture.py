@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _lint_imports(cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-m", "importlinter.cli", "--config", str(ROOT / "pyproject.toml")],
+        [str(Path(sys.executable).parent / "lint-imports"), "--config", str(ROOT / "pyproject.toml")],
         cwd=cwd,
         capture_output=True,
         text=True,
