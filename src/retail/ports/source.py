@@ -11,12 +11,28 @@ from typing import Protocol
 from retail.domain.models import FxRate, StoreRecord
 
 
-class NotPublishedError(Exception):
+class SourceError(Exception):
+    """Base of every error a SourceClient raises, so callers never see the transport library."""
+
+
+class NotPublishedError(SourceError):
     """The source has nothing (yet) for that day: 404 because the clock has not reached it."""
 
 
-class SourceUnavailableError(Exception):
-    """Retries exhausted (5xx, 429 or network)."""
+class SourceUnavailableError(SourceError):
+    """Transient failure that outlasted the retries (5xx, 429 or network). Safe to retry later."""
+
+
+class SourceRequestError(SourceError):
+    """The source rejected the request and retrying cannot help (bad key, bad parameters, out of period)."""
+
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(f"{status}: {detail}")
+        self.status = status
+
+
+class ChecksumMismatchError(SourceError):
+    """A downloaded export does not match the published SHA-256, even after one retry."""
 
 
 @dataclass(frozen=True, slots=True)
