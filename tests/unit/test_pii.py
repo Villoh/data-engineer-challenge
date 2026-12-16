@@ -87,6 +87,15 @@ def test_no_prefix_of_a_ticket_with_a_customer_leaks_the_email():
         assert start not in redacted, raw[:cut]
 
 
+def test_no_prefix_of_a_ticket_with_a_customer_leaks_the_loyalty_id():
+    raw = ticket_message("sale_with_customer")
+    loyalty = re.search(r'"loyalty_id":"(L\d+)"', raw).group(1)  # a cut inside the id must not leave a prefix
+    for cut in range(len(raw)):
+        redacted = redact_pii(raw[:cut])
+        assert loyalty[:3] not in redacted, raw[:cut]
+        assert not re.search(r'"loyalty_id"\s*:\s*"[^\[]', redacted), raw[:cut]
+
+
 # --- the whole fixture set ---
 
 
