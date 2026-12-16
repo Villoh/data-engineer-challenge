@@ -21,6 +21,7 @@ EXPECTED_CONTRACTS = [
     "Infrastructure technologies are independent of each other",
     "Inner layers use no I/O libraries",
     "Inner layers do not read configuration",
+    "The MCP SDK is confined to its entrypoint",
 ]
 
 

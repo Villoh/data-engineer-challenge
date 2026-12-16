@@ -33,12 +33,13 @@ packages = ["src/retail"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "dbt/project_tests"]
-addopts = "-ra -m 'not snowflake and not kafka'"
+addopts = "-ra -m 'not snowflake and not kafka and not mcp_http'"
 # Starlette's TestClient warns about httpx; we do not control that code.
 filterwarnings = ["ignore:Using .httpx. with .starlette.testclient. is deprecated"]
 markers = [
     "snowflake: needs real Snowflake credentials (skipped by default)",
     "kafka: starts a private Redpanda container with docker (skipped by default)",
+    "mcp_http: starts the MCP app on a random local port (skipped by default)",
 ]
 
 [tool.ruff]
