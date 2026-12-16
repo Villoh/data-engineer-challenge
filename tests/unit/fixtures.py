@@ -10,6 +10,7 @@ from pathlib import Path
 
 from retail.domain.models import (
     Channel,
+    EnrichedLine,
     FxRate,
     LineType,
     ProductAttrs,
@@ -17,6 +18,7 @@ from retail.domain.models import (
     StoreRecord,
     TicketLine,
 )
+from retail.ports.source import ControlTotal
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -110,6 +112,41 @@ def make_change(
 ) -> ProductChange:
     after = None if op == "D" else make_attrs(sku=sku, **attrs)
     return ProductChange(seq=seq, op=op, changed_at=changed_at, sku=sku, after=after)
+
+
+def make_enriched(**overrides: object) -> EnrichedLine:
+    base = EnrichedLine(
+        ticket_id="T-1",
+        line_no=1,
+        line_type=LineType.SALE,
+        business_date=date(2026, 10, 1),
+        store_code="ES-MAD-001",
+        region="IBERIA-CENTRO",
+        sku="111111-800-M",
+        family="CAMISAS",
+        list_price_eur=Decimal("20.00"),
+        channel=Channel.STORE,
+        quantity=1,
+        net_amount_local=Decimal("16.53"),
+        currency="EUR",
+        net_amount_eur=Decimal("16.53"),
+        event_ts=datetime(2026, 10, 1, 12, 0, tzinfo=UTC),
+    )
+    return replace(base, **overrides)
+
+
+def make_total(**overrides: object) -> ControlTotal:
+    base = ControlTotal(
+        store_code="ES-MAD-001",
+        business_date=date(2026, 10, 1),
+        currency="EUR",
+        tickets=2,
+        sales_units=3,
+        sales_net=Decimal("50.00"),
+        returns_units=1,
+        returns_net=Decimal("10.00"),
+    )
+    return replace(base, **overrides)
 
 
 def make_line(**overrides: object) -> TicketLine:
