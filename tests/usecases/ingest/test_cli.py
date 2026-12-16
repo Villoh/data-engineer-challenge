@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from retail.entrypoints.cli import Wiring, run
 
 from retail.config import ConfigError
+from retail.entrypoints.cli import Wiring, run
 from retail.entrypoints.main import build_parser
 from retail.ports.source import SourceUnavailableError
 from tests.usecases.ingest.world import Boom, World, d

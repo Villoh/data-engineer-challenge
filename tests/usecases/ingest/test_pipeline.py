@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-from retail.application.ingest.pipeline import backfill, deploy, run_day
 
+from retail.application.ingest.pipeline import backfill, deploy, run_day
 from retail.ports.source import SourceUnavailableError
 from tests.usecases.ingest.world import START_OF_TIME, TOPICS, Boom, World, d, ticking
 
