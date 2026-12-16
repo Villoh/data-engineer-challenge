@@ -1,0 +1,148 @@
+# AGENTS.md
+
+Conventions for every agent and human working in this repo. Read this first, then `docs/PLAN.md`.
+
+## Project
+
+Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, star schema) -> API -> dashboard, plus a streaming enrichment job publishing `sales.enriched`. The challenge statement is `readme.md`; the decisions, architecture and task split are in `docs/PLAN.md`.
+
+## Hard constraints
+
+- **Do not modify** `contracts/`, `source-system/`, `platform/`, `selfcheck/`, `setup/`. The evaluation uses its own copies.
+- Runtime code **never reads** `source-system/data`. It reads the source HTTP API and Kafka topics only. Tests may use small committed fixtures in `tests/fixtures/`.
+- **No hardcoded dates, stores, SKUs, countries or currencies.** The evaluation dataset is different.
+- The Makefile targets in the execution contract (`deploy`, `stream`, `backfill`, `run-day`, `test`, `api`, `web`, `stop`) keep their names, parameters and behavior. They only delegate to `python -m retail ...` or `docker compose`.
+- Configuration comes **only from environment variables**, read in one place: `src/retail/config.py`. Nobody else touches `os.environ`.
+- Secrets (`.env`, `secrets/`, keys) are never committed, logged or baked into images. PII (emails, loyalty ids) is never loaded into Snowflake.
+- Everything runs in Docker except `make dev-*`. Anything needing Node or other runtimes is encapsulated in an image.
+- **Never push.** Everything stays local. Never `git push`, never touch the `origin` remote.
+
+## Architecture (hexagonal, light)
+
+```
+src/retail/
+  domain/        pure rules. stdlib only
+  ports/         typing.Protocol for external I/O
+  application/   use cases. depend on domain + ports only
+  adapters/      snowflake/ source_http/ kafka/   implement ports
+  entrypoints/   cli.py stream.py api.py          wire and start. no business logic
+  config.py
+dbt/             silver + gold models (outside the hexagon)
+web/             React dashboard (outside the hexagon)
+```
+
+Dependency rule: `entrypoints > application > ports > domain`. `adapters` implement `ports` and may use `domain`. `domain`, `ports` and `application` never import `adapters`, `snowflake`, `confluent_kafka`, `fastapi`, `httpx` or `uvicorn`. Adapters never import each other, `application` or `entrypoints`.
+
+**Enforced by `import-linter`** (`lint-imports`, configured in `pyproject.toml`, part of `make test`). A violation fails the build. Do not weaken a contract to make code pass; fix the code or ask the lead.
+
+A port exists only if there is **external I/O and a test needs a fake**. Otherwise write a function. No DI container, no one-class-per-use-case ceremony, no mappers between layers unless the shape really changes.
+
+### Domain rules that must not drift
+
+The full table is `docs/PLAN.md` section 1. Core rules:
+
+- Money and quantities are `Decimal`, never `float`. Round once per line: 2 decimals, `ROUND_HALF_UP`. Same rule in Python and SQL.
+- All timestamps are timezone-aware. `BUSINESS_DATE` is the `ts` date in the **store's** timezone (pos-b already gives local time).
+- Region, family and list price are the values **in force at the time of the sale** (SCD2). `net_amount_eur = net_local / rate`, rate as-of the business date (last published rate on or before it).
+- A line is keyed by (`ticket_id`, `line_no`). Highest `version` wins, ties by `exported_at`. Duplicates are dropped. `qty = 0` lines are excluded. Returns are positive with `LINE_TYPE=RETURN`.
+- Bad input (truncated JSON, heartbeats, unknown shape) is **rejected with a reason and counted**, never fatal to the batch.
+- Parse numbers by value (decimal comma or dot), not by store or date.
+
+## TDD workflow
+
+1. **Red:** write the tests for the task from the contract (`contracts/`, `docs/PLAN.md`), run them, see them fail for the right reason. Commit `test(<scope>): ...`.
+2. **Gate:** send `RED` to the lead and wait for `GO`. Do not implement before it.
+3. **Green:** the smallest implementation that passes. Commit `feat|fix(<scope>): ...`. **A green commit must not edit the tests of its red commit.** If a test is wrong, send `QUESTION`, then fix it in its own `test(<scope>)` commit explaining why.
+4. **Refactor:** commit `refactor(<scope>): ...` with tests still green.
+
+Test levels: `tests/unit` (domain, pure), `tests/usecases` (with fakes), `tests/contract` (OpenAPI and JSON Schema), `tests/parity`, `tests/integration` (`@pytest.mark.snowflake`, skipped without credentials), plus `dbt test`. A test that needs Snowflake or Kafka is never part of the default `make test`.
+
+Fixtures are small, real-shaped and versioned. Cover the dirty cases: heartbeat, truncated JSON, v2 correction, duplicate, decimal comma, `qty=0`, return, midnight timezone crossing, weekend FX, price change, family change, region change, catalog delete.
+
+## Git and commits
+
+- **One change, one commit.** Never mix a refactor, a feature and a test fix in one commit.
+- **Conventional Commits, in English**, imperative mood, subject <= 72 chars, no trailing period.
+  `<type>(<scope>): <subject>` (scope optional for `docs` and `chore`)
+- Types: `feat`, `fix`, `test`, `refactor`, `docs`, `build`, `chore`, `perf`.
+- Scopes: `domain`, `ports`, `ingest`, `stream`, `api`, `web`, `dbt`, `infra`, `arch`, `docs`, `deps`.
+- Body explains **why** when it is not obvious. Breaking contract change: `feat(ports)!:` plus a `BREAKING CHANGE:` footer.
+- Trailers on every commit, for tracing. Both go in the **same final paragraph**, otherwise git does not parse them:
+  ```
+  Task: D3
+  Agent: domain
+  ```
+  Trace with `git log --grep='Task: D3'` or `git log --format='%h %s %(trailers:key=Agent,valueonly)'`.
+- Never `--no-verify`, never amend or rewrite commits already merged to `main`, never force anything. The `commit-msg` hook in `.githooks/` rejects bad messages (`git config core.hooksPath .githooks`).
+- Each agent works on its own worktree and branch `feat/<module>`. Before reporting `DONE`: `git rebase main`, `make test` green, `lint-imports` green. The lead merges with `--ff-only`.
+
+## Multi-agent work (herdr-core)
+
+Use `hc`, never your own subagent tool, `&`, `nohup` or tmux. Run `hc --skill` if unsure.
+
+Ownership (touch only your paths; ask the lead for anything else):
+
+| Agent | Owns |
+|---|---|
+| `lead` | `pyproject.toml`, `Makefile`, `Dockerfile`, `compose.app.yaml`, `.githooks/`, `config.py`, `ports/`, `domain/models.py`, `docs/`, `AGENTS.md` |
+| `domain` | `domain/` (except `models.py`), `tests/unit/` |
+| `dbt` | `dbt/`, `sql/` |
+| `ingest` | `application/ingest/`, `adapters/source_http/`, `adapters/snowflake/loader/`, `entrypoints/cli.py` |
+| `stream` | `application/enrichment/`, `adapters/kafka/`, `entrypoints/stream.py` |
+| `api` | `application/kpis/`, `adapters/snowflake/read/`, `entrypoints/api.py` |
+| `web` | `web/` |
+
+Rules:
+- `ports/` and `domain/models.py` are contracts. Propose changes with `CONTRACT-CHANGE`; only the lead edits them.
+- Report to your parent with `hc send $PARENT "<message>"`. Format on one line:
+  `[<TASK-ID>] <RED|DONE|BLOCKED|QUESTION|CONTRACT-CHANGE>: <summary>. Ref: <sha or path>`
+  Long detail goes to `/tmp/de-coord/<agent>.md`; send the path.
+- Ask a peer directly only about a port that is already published. Do not start other agents.
+- Run slow commands (docker build, dbt, k6) with `hc run --bg --rm --no-notify ...` and `hc wait`. Do not sleep or poll.
+- **Shared global resources:** the source clock (`PUT /admin/clock`) belongs to the lead alone. Until integration, use fakes and fixtures. Use your own `SNOWFLAKE_SCHEMA_PREFIX` and `KAFKA_GROUP_PREFIX` (name = your agent name).
+- Never report success without running the checks. State what you did not verify.
+
+## Code style
+
+- Python 3.12, type hints everywhere, `ruff` (lint + format). Frozen dataclasses for domain values.
+- Errors are explicit. No bare or broad `except`. Retry only idempotent calls, with backoff.
+- Logging via stdlib `logging`, structured (key=value), no `print`. Never log secrets or PII.
+- Comments only for the why. A known limit gets `# shortcut: <limit>, <when to upgrade>`.
+- No new dependency for a few lines. Pin versions; commit lockfiles (`uv.lock`, `package-lock.json`).
+
+## SQL and dbt
+
+- Models: `stg_*` (silver), `dim_*`, `fct_*`, `agg_*` (gold). Objects named in the contract (`V_SALES_LINES` and its columns) are uppercase and never renamed or removed.
+- Schema names come from `SNOWFLAKE_SCHEMA_PREFIX` through one macro. Empty prefix gives `BRONZE`, `SILVER`, `GOLD`.
+- Every model has `unique` and `not_null` tests on its key. Business rules get a dbt unit test or a singular test.
+- `deploy` and `run-day` are idempotent: running twice leaves the same state.
+- Never require `ACCOUNTADMIN` or privileges beyond ownership of the database.
+
+## Frontend (`web/`)
+
+- Vite + TypeScript + React. Types are generated from `contracts/serving-api.yaml`; never hand-written or duplicated.
+- Only talks to `/v1/*` through one API client and hooks. Components are presentational.
+- Every view handles loading, error and empty (`has_data: false`). The API URL comes from config, never hardcoded.
+
+## API
+
+- No Snowflake query per request: serve from the in-memory read model, reloaded when `loaded_at` changes.
+- Money as JSON numbers with 2 decimals. Errors as `application/problem+json`: 400 for invalid params (not FastAPI's default 422), 404 for unknown store.
+
+## Commands
+
+```sh
+make test            # unit + usecases + contract + lint-imports, in a container
+make dev-test        # same, with uv on the host
+make source          # source system + Kafka from the kit
+make deploy | stream | backfill FROM= TO= | run-day DATE= | api | web | stop
+make selfcheck | load-test
+```
+
+## Definition of done (per task)
+
+- Tests written first, red commit approved, then green; no test edited in a green commit.
+- `make test` and `lint-imports` pass; `ruff` clean.
+- Conventional commits with `Task:` and `Agent:` trailers; rebased on `main`.
+- No hardcoded dates, stores or SKUs; no secrets; no PII.
+- Report states what was not verified.
