@@ -7,17 +7,20 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from retail.application.enrichment.message import encode_enriched
 from retail.application.enrichment.reference import ReferenceFeed
+from retail.application.enrichment.rejected import encode_rejected
 from retail.domain.enrichment import enrich_line
 from retail.domain.models import EnrichedLine, Rejection, RejectReason, TicketLine
 from retail.domain.products import parse_catalog_change
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
-from retail.ports.events import EventPublisher, EventStream, Message
+from retail.ports.events import EventPublisher, EventStream, Message, PublishError
+from retail.ports.rejections import RejectionSink
 
 logger = logging.getLogger(__name__)
 
@@ -33,12 +36,16 @@ class _Unsettled:
     """
 
     line: TicketLine
-    ref: str
+    source: Message  # kept to publish the original payload if the rejection turns out to be final
     last: EnrichedLine | Rejection | None = None
 
 
 def _ref(message: Message) -> str:
     return f"{message.topic}:{message.partition}:{message.offset}"
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
 
 
 class EnrichmentService:
@@ -52,6 +59,8 @@ class EnrichmentService:
         topic: str = "sales.enriched",
         poll_timeout_s: float = 1.0,
         max_unsettled: int = 100_000,
+        rejections: RejectionSink | None = None,
+        clock: Callable[[], datetime] = _utcnow,
     ) -> None:
         self._tickets, self._catalog, self._publisher, self._reference = (
             tickets,
@@ -65,8 +74,13 @@ class EnrichmentService:
         self._versions: dict[LineKey, tuple[int, datetime]] = {}
         self._unsettled: dict[LineKey, _Unsettled] = {}
         self._overflowed = False
+        self._rejections, self._clock = rejections, clock
+        self._rejected_here: set[str] = set()  # keys seen since the last flush: one per source message
+        self._queued = 0
         self.published = 0
         self.rejected: Counter[RejectReason] = Counter()
+        self.rejects_published = 0
+        self.reject_publish_failures = 0
 
     @property
     def waiting_for_product(self) -> int:
@@ -92,6 +106,7 @@ class EnrichmentService:
         self._process(messages)
         if self.published > before:
             self._publisher.flush()
+        self._flush_rejections()
         # A line that is not committed past is recomputed by the replay after a restart.
         if self._unsettled or self._overflowed:
             logger.info("unsettled lines=%d as_of=%s", len(self._unsettled), self._reference.as_of)
@@ -112,21 +127,21 @@ class EnrichmentService:
             for message in self._catalog.poll(timeout_s=self._poll_timeout_s):
                 change = parse_catalog_change(message.value or b"")
                 if isinstance(change, Rejection):
-                    self._reject(change, _ref(message))
+                    self._reject(change, message)
                 else:
                     self._reference.products.apply(change)
                     changed.add(change.sku)
         return changed
 
     def _process(self, messages: list[Message]) -> None:
-        refs: dict[TicketLine, str] = {}
+        refs: dict[TicketLine, Message] = {}
         for message in messages:
             parsed = parse_ticket(message.value or b"")
             if isinstance(parsed, Rejection):
-                self._reject(parsed, _ref(message))
+                self._reject(parsed, message)
                 continue
             for line in parsed:
-                refs[line] = _ref(message)
+                refs[line] = message
         for line in latest_versions(refs):
             key = (line.ticket_id, line.line_no)
             handled = self._versions.get(key)
@@ -151,7 +166,7 @@ class EnrichmentService:
         if isinstance(result, Rejection):
             # Never final for a SKU: its catalog insert may simply not be published yet.
             if result.reason is not RejectReason.UNKNOWN_PRODUCT and self._is_settled(item.line):
-                self._reject(result, item.ref)
+                self._reject(result, item.source)
                 return False
         elif result != item.last:
             self._publish(result)
@@ -161,7 +176,7 @@ class EnrichmentService:
     def _keep(self, item: _Unsettled) -> None:
         if len(self._unsettled) >= self._max_unsettled:
             # Not tracked, so not corrected or retried: nothing is committed again until a restart replays it.
-            logger.warning("unsettled set is full, this line is not tracked ref=%s", item.ref)
+            logger.warning("unsettled set is full, this line is not tracked ref=%s", _ref(item.source))
             self._overflowed = True
             return
         self._unsettled[(item.line.ticket_id, item.line.line_no)] = item
@@ -174,6 +189,37 @@ class EnrichmentService:
         self._publisher.publish(self._topic, line.key, encode_enriched(line))
         self.published += 1
 
-    def _reject(self, rejection: Rejection, ref: str) -> None:
+    def _reject(self, rejection: Rejection, source: Message) -> None:
         self.rejected[rejection.reason] += 1
-        logger.warning("rejected reason=%s ref=%s detail=%s", rejection.reason, ref, rejection.detail)
+        logger.warning(
+            "rejected reason=%s ref=%s detail=%s", rejection.reason, _ref(source), rejection.detail
+        )
+        if self._rejections is None:
+            return
+        key, value = encode_rejected(rejection, source, self._clock())
+        if key in self._rejected_here:
+            return  # another line of the same message
+        self._rejected_here.add(key)
+        try:
+            self._rejections.publish(key, value)
+            self._queued += 1
+        except PublishError as error:
+            self.reject_publish_failures += 1
+            logger.error("reject not published, the enriched flow goes on ref=%s error=%s", key, error)
+
+    def _flush_rejections(self) -> None:
+        """Never raises and never holds the commit: a lost reject is counted and logged."""
+        if self._rejections is None or not self._rejected_here:
+            return
+        queued = self._queued
+        self._rejected_here.clear()
+        self._queued = 0
+        try:
+            lost = self._rejections.flush() if queued else 0
+        except PublishError as error:
+            lost = queued
+            logger.error("reject flush failed error=%s", error)
+        if lost:
+            logger.error("rejects not delivered count=%d", lost)
+        self.reject_publish_failures += lost
+        self.rejects_published += max(queued - lost, 0)
