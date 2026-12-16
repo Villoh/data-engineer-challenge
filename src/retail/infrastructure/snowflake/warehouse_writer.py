@@ -23,7 +23,7 @@ from retail.ports.warehouse import PipelineRun, WarehouseWriter
 log = logging.getLogger(__name__)
 
 # <repo>/sql in a checkout and <image>/sql in the image: the package is installed editable.
-DEFAULT_SQL_DIR = Path(__file__).resolve().parents[5] / "sql"
+DEFAULT_SQL_DIR = Path(__file__).resolve().parents[4] / "sql"
 
 LAYERS = ("BRONZE", "SILVER", "GOLD")
 DDL_LAYERS = ("BRONZE", "GOLD")  # the layers with files under sql/

@@ -18,7 +18,7 @@ from retail.application.ingest.kafka_loader import load_kafka_messages
 from retail.config import ConfigError, SnowflakeSettings
 from retail.infrastructure.dbt import DbtTransformer
 from retail.infrastructure.snowflake.connection import connect
-from retail.infrastructure.snowflake.loader import snowflake_warehouse
+from retail.infrastructure.snowflake.warehouse_writer import snowflake_warehouse
 from retail.ports.warehouse import PipelineRun
 from tests.fakes.bus import InMemoryBus
 from tests.usecases.ingest.helpers import FIXTURES

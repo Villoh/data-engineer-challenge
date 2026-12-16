@@ -62,7 +62,7 @@ def _reconcile(args: argparse.Namespace, wiring: Wiring) -> int:
 
 def _wiring_from_env() -> Wiring:
     def sales_lines() -> SalesLineReader:
-        from retail.infrastructure.snowflake.sales_lines import snowflake_sales_lines
+        from retail.infrastructure.snowflake.sales_line_reader import snowflake_sales_lines
 
         return snowflake_sales_lines(SnowflakeSettings.from_env())
 

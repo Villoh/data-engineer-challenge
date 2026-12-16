@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from retail.config import ConfigError
 from retail.presentation.api import app_from_env
-from tests.infrastructure.snowflake_read.fake_snowflake import FakeDatabase
+from tests.infrastructure.snowflake.fake_snowflake import FakeDatabase
 
 ENV = {
     "SNOWFLAKE_ACCOUNT": "acme-xy123",

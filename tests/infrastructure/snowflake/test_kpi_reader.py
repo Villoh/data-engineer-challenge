@@ -3,9 +3,9 @@ from decimal import Decimal
 
 import pytest
 
-from retail.infrastructure.snowflake.read import SnowflakeKpiReadModel
+from retail.infrastructure.snowflake.kpi_reader import SnowflakeKpiReadModel
 from retail.ports.kpis import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
-from tests.infrastructure.snowflake_read.fake_snowflake import FakeDatabase, ObjectDoesNotExist
+from tests.infrastructure.snowflake.fake_snowflake import FakeDatabase, ObjectDoesNotExist
 
 D = Decimal
 FINISHED = datetime(2026, 10, 5, 6, 0, tzinfo=UTC)

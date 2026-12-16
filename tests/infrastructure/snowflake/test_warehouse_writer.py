@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from snowflake.connector.errors import ProgrammingError
 
-from retail.infrastructure.snowflake.loader import DEFAULT_SQL_DIR, SnowflakeWarehouse
+from retail.infrastructure.snowflake.warehouse_writer import DEFAULT_SQL_DIR, SnowflakeWarehouse
 from retail.ports.warehouse import PipelineRun
-from tests.infrastructure.snowflake_loader.fake_connection import FakeDatabase, normalized
+from tests.infrastructure.snowflake.fake_connection import FakeDatabase, normalized
 
 KEY = ("KAFKA_TOPIC", "KAFKA_PARTITION", "KAFKA_OFFSET")
 

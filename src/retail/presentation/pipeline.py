@@ -79,7 +79,7 @@ def _wiring_from_env() -> Wiring:
         return kafka_stream(KafkaSettings.from_env(), TOPICS, CONSUMER_GROUP)
 
     def warehouse() -> WarehouseWriter:
-        from retail.infrastructure.snowflake.loader import snowflake_warehouse
+        from retail.infrastructure.snowflake.warehouse_writer import snowflake_warehouse
 
         return snowflake_warehouse(SnowflakeSettings.from_env())
 
