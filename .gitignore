@@ -14,3 +14,6 @@ logs/
 dbt_packages/
 .user.yml
 platform/k6/results/
+
+# Personal study notes (not part of the delivery)
+docs/personal/
