@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Country, DateRange } from "../api/client";
 import { useTopProducts } from "../api/hooks";
 import { formatInt, formatMoney } from "../lib/format";
-import { Field, Panel, selectClass } from "./Panel";
+import { Field, Panel, ScrollArea, selectClass } from "./Panel";
 import { QueryBoundary } from "./QueryBoundary";
 
 const LIMITS = [5, 10, 20, 50];
@@ -32,25 +32,35 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
         emptyMessage="No products sold in this period"
       >
         {({ items }) => (
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <ScrollArea label="Top products, scrollable" className="overflow-x-auto">
             <table aria-label="Top products by sales" className="w-full text-sm tabular-nums">
               <thead className="text-left text-xs uppercase tracking-wide text-muted">
                 <tr>
-                  <th className={th}>#</th>
-                  <th className={th}>Model</th>
-                  <th className={`${th} hidden sm:table-cell`}>Family</th>
-                  <th className={`${th} text-right`}>Units</th>
-                  <th className={`${th} text-right`}>Sales (EUR)</th>
+                  <th scope="col" className={th}>
+                    #
+                  </th>
+                  <th scope="col" className={th}>
+                    Model
+                  </th>
+                  <th scope="col" className={`${th} hidden sm:table-cell`}>
+                    Family
+                  </th>
+                  <th scope="col" className={`${th} text-right`}>
+                    Units
+                  </th>
+                  <th scope="col" className={`${th} text-right`}>
+                    Sales (EUR)
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line border-t border-line">
                 {items.map((p) => (
                   <tr key={p.model_code}>
                     <td className={`${td} text-muted`}>{p.rank}</td>
-                    <td className={td}>
+                    <th scope="row" className={`${td} text-left font-normal`}>
                       <div className="font-medium">{p.model_name}</div>
                       <div className="text-xs text-muted">{p.model_code}</div>
-                    </td>
+                    </th>
                     <td className={`${td} hidden sm:table-cell`}>{p.family}</td>
                     <td className={`${td} text-right`}>{formatInt(p.units)}</td>
                     <td className={`${td} text-right`}>{formatMoney(p.sales_net_eur, "EUR")}</td>
@@ -58,7 +68,7 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </QueryBoundary>
     </Panel>

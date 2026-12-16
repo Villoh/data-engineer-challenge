@@ -25,6 +25,15 @@ export function KpiCard({ label, value, hint }: { label: string; value: string; 
   );
 }
 
+// Scrollable content must be reachable with the keyboard, so it is a focusable, named region.
+export function ScrollArea({ label, className, children }: { label: string; className: string; children: ReactNode }) {
+  return (
+    <div role="region" aria-label={label} tabIndex={0} className={`rounded-xl border border-line ${className}`}>
+      {children}
+    </div>
+  );
+}
+
 export const selectClass =
   "rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent";
 

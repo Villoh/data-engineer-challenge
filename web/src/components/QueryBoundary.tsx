@@ -60,7 +60,7 @@ interface Props<T> {
 export function QueryBoundary<T>({ query, loadingLabel, skeleton, isEmpty, emptyMessage = "", children }: Props<T>) {
   if (query.isPending) {
     return (
-      <div role="status" aria-label={loadingLabel}>
+      <div role="status" aria-live="polite" aria-busy="true" aria-label={loadingLabel}>
         {skeleton ?? <Skeleton className="h-40" />}
       </div>
     );
