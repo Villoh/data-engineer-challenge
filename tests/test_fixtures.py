@@ -10,7 +10,7 @@ EXPECTED_CASES = {
     "sale_qty_zero", "return_pre_period", "return_of_known", "sale_saturday_mx", "midnight_mx",
     "midnight_es_summer", "midnight_es_winter", "redelivery_same_version", "correction_v2", "malformed_json",
     "heartbeat", "price_change_before", "price_change_after", "family_change_before", "family_change_after",
-    "region_change_before", "region_change_after",
+    "region_change_before", "region_change_after", "sale_before_catalog_insert",
 }  # fmt: skip
 
 

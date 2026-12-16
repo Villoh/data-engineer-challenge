@@ -53,6 +53,11 @@ def main() -> None:
     tickets = jsonl_gz("pos-a.tickets.jsonl.gz")
     catalog = jsonl_gz("catalog.products.jsonl.gz")
     cat_vals = [parse_value(e) for e in catalog]
+    first_change: dict[str, datetime] = {}
+    for v in cat_vals:
+        if v is not None:
+            at = datetime.fromisoformat(v["changed_at"].replace("Z", "+00:00"))
+            first_change[v["sku"]] = min(at, first_change.get(v["sku"], at))
 
     good = [(e, parse_value(e)) for e in tickets]
     ok = [(e, v) for e, v in good if v is not None and "ticket_id" in v]
@@ -209,6 +214,18 @@ def main() -> None:
             "midnight_es_w",
         )["ticket_id"],
         "23:xx UTC in CET (UTC+1) is the next local day, 22:xx is not",
+    )
+    add(
+        "sale_before_catalog_insert",
+        first(
+            lambda e, v: (
+                sale(v)
+                and single(v)
+                and any(ln["qty"] > 0 and first_change[ln["sku"]] > ts(v) for ln in v["lines"])
+            ),
+            "late_catalog",
+        )["ticket_id"],
+        "a line sold BEFORE its SKU's first catalog insert arrived (late-arriving dimension): it must still be kept",
     )
     redelivery = next(
         (tid for tid, vs in by_id.items() if len(vs) == 2 and len({v["version"] for _, v in vs}) == 1), None

@@ -22,6 +22,7 @@ One Kafka envelope per line (`key`, `headers`, `value` as text, `case`, `note`).
 | `midnight_mx` | 1 | UTC date is the day after the local business date (Mexico UTC-6) |
 | `midnight_es_summer` | 1 | 22:00-23:59 UTC in CEST (UTC+2) is already the next local day |
 | `midnight_es_winter` | 1 | 23:xx UTC in CET (UTC+1) is the next local day, 22:xx is not |
+| `sale_before_catalog_insert` | 1 | a line sold BEFORE its SKU's first catalog insert arrived (late-arriving dimension): it must still be kept |
 | `redelivery_same_version` | 2 | same ticket delivered twice with the same version |
 | `correction_v2` | 2 | version 2 corrects the price of version 1 (also: v1 and v2 published on different days) |
 | `malformed_json` | 1 | truncated JSON |
