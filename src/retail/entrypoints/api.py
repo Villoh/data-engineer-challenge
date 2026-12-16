@@ -124,10 +124,11 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
 
 def _read_model_from_env() -> KpiReadModel:
     # Imported here so that importing this module (and the tests of create_app) does not load the driver.
-    from retail.adapters.snowflake.read import SnowflakeKpiReadModel, connect
+    from retail.adapters.snowflake.connection import connect
+    from retail.adapters.snowflake.read import SnowflakeKpiReadModel
 
     settings = SnowflakeSettings.from_env()
-    return SnowflakeKpiReadModel(lambda: connect(settings))
+    return SnowflakeKpiReadModel(lambda: connect(settings, schema="GOLD", query_tag="retail-api"))
 
 
 def app_from_env() -> FastAPI:
