@@ -43,3 +43,41 @@ extend-exclude = ["source-system", "selfcheck", "platform", "setup", "contracts"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.importlinter]
+root_package = "retail"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: entrypoints > application > ports > domain"
+type = "layers"
+layers = ["retail.entrypoints", "retail.application", "retail.ports", "retail.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Inner layers never import adapters"
+type = "forbidden"
+source_modules = ["retail.domain", "retail.ports", "retail.application"]
+forbidden_modules = ["retail.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "Adapters do not depend on application or entrypoints"
+type = "forbidden"
+source_modules = ["retail.adapters"]
+forbidden_modules = ["retail.application", "retail.entrypoints"]
+
+[[tool.importlinter.contracts]]
+name = "Adapters are independent of each other"
+type = "independence"
+modules = ["retail.adapters.snowflake", "retail.adapters.kafka", "retail.adapters.source_http"]
+
+[[tool.importlinter.contracts]]
+name = "Inner layers use no I/O libraries"
+type = "forbidden"
+source_modules = ["retail.domain", "retail.ports", "retail.application"]
+forbidden_modules = ["snowflake", "confluent_kafka", "fastapi", "httpx", "uvicorn", "dbt", "requests"]
+
+[[tool.importlinter.contracts]]
+name = "Inner layers do not read configuration"
+type = "forbidden"
+source_modules = ["retail.domain", "retail.ports", "retail.application"]
+forbidden_modules = ["retail.config"]
