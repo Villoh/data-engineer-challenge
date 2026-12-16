@@ -8,7 +8,15 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from retail.domain.models import Channel, FxRate, LineType, TicketLine
+from retail.domain.models import (
+    Channel,
+    FxRate,
+    LineType,
+    ProductAttrs,
+    ProductChange,
+    StoreRecord,
+    TicketLine,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -45,6 +53,63 @@ def store_timezone(store_code: str) -> str:
     """IANA timezone of a store; it never changes across the fixture snapshots."""
     snapshot = json.loads((FIXTURES / "stores" / "2026-10-01.json").read_text())
     return next(s["timezone"] for s in snapshot if s["store_code"] == store_code)
+
+
+def store_record_from(raw: dict) -> StoreRecord:
+    return StoreRecord(**{**raw, "opened_on": date.fromisoformat(raw["opened_on"])})
+
+
+def store_snapshots() -> dict[date, list[StoreRecord]]:
+    """The daily store snapshots of tests/fixtures/stores, keyed by day."""
+    return {
+        date.fromisoformat(path.stem): [store_record_from(s) for s in json.loads(path.read_text())]
+        for path in sorted((FIXTURES / "stores").glob("*.json"))
+    }
+
+
+def make_store(**overrides: object) -> StoreRecord:
+    base = StoreRecord(
+        store_code="ES-MAD-001",
+        name="Mad 1",
+        country_code="ES",
+        city="MAD",
+        currency="EUR",
+        timezone="Europe/Madrid",
+        pos_system="pos-a",
+        region="IBERIA-CENTRO",
+        format="STANDARD",
+        opened_on=date(2025, 8, 1),
+    )
+    return replace(base, **overrides)
+
+
+def catalog_messages() -> list[str]:
+    """Raw catalog.products values in publish order, redeliveries included."""
+    return [m["value"] for m in _jsonl(FIXTURES / "catalog" / "changes.jsonl")]
+
+
+def make_attrs(**overrides: object) -> ProductAttrs:
+    base = ProductAttrs(
+        sku="111111-800-M",
+        model_code="111111",
+        model_name="CAMISA",
+        family="CAMISAS",
+        section="MUJER",
+        color_code="800",
+        color_name="NEGRO",
+        size="M",
+        season="OI",
+        list_price_eur=Decimal("20.00"),
+        status="ACTIVE",
+    )
+    return replace(base, **overrides)
+
+
+def make_change(
+    seq: int, op: str, changed_at: datetime, sku: str = "111111-800-M", **attrs: object
+) -> ProductChange:
+    after = None if op == "D" else make_attrs(sku=sku, **attrs)
+    return ProductChange(seq=seq, op=op, changed_at=changed_at, sku=sku, after=after)
 
 
 def make_line(**overrides: object) -> TicketLine:
