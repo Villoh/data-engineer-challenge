@@ -14,6 +14,20 @@ def _lint_imports(cwd: Path) -> subprocess.CompletedProcess:
     )
 
 
+EXPECTED_CONTRACTS = [
+    "Layers: entrypoints > application > ports > domain",
+    "Inner layers never import adapters",
+    "Adapters do not depend on application or entrypoints",
+    "Adapters are independent of each other",
+    "Inner layers use no I/O libraries",
+    "Inner layers do not read configuration",
+]
+
+
 def test_hexagonal_contracts_hold():
     result = _lint_imports(ROOT)
-    assert result.returncode == 0, result.stdout + result.stderr
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    # An empty configuration also exits 0: require every contract to be reported as KEPT.
+    for name in EXPECTED_CONTRACTS:
+        assert f"{name} KEPT" in out, f"contract not enforced: {name}\n{out}"
