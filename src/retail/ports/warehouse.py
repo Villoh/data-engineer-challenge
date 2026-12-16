@@ -34,6 +34,17 @@ class WarehouseWriter(Protocol):
 
     def record_run(self, run: PipelineRun) -> None: ...
 
+    def last_successful_run(self) -> PipelineRun | None:
+        """The newest run with status SUCCESS (by finished_at), or None. One cheap query."""
+        ...
+
+    def loaded_exports(self) -> frozenset[tuple[str, str]]:
+        """(SOURCE_FILE, SOURCE_SHA256) of every pos-b export already in bronze, one cheap query.
+
+        A file is inserted in a single atomic statement, so presence means fully loaded.
+        """
+        ...
+
 
 class Transformer(Protocol):
     def build(self) -> None:
