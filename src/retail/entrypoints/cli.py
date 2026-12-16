@@ -48,18 +48,22 @@ def run(args: argparse.Namespace, *, wiring: Wiring | None = None) -> int:
 
 
 def _execute(args: argparse.Namespace, wiring: Wiring) -> None:
-    if args.command == "deploy":
-        deploy(wiring.warehouse(), wiring.transformer())
-        return
-    common = {"source": wiring.source(), "warehouse": wiring.warehouse(), "transformer": wiring.transformer()}
-    stream = wiring.stream()
+    warehouse = wiring.warehouse()
     try:
-        if args.command == "backfill":
-            backfill(**common, stream=stream, from_date=args.from_, to_date=args.to)
-        else:
-            run_day(**common, stream=stream, day=args.date)
+        if args.command == "deploy":
+            deploy(warehouse, wiring.transformer())
+            return
+        common = {"source": wiring.source(), "warehouse": warehouse, "transformer": wiring.transformer()}
+        stream = wiring.stream()
+        try:
+            if args.command == "backfill":
+                backfill(**common, stream=stream, from_date=args.from_, to_date=args.to)
+            else:
+                run_day(**common, stream=stream, day=args.date)
+        finally:
+            stream.close()
     finally:
-        stream.close()
+        warehouse.close()
 
 
 def _wiring_from_env() -> Wiring:
