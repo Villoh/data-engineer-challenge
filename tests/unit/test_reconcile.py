@@ -226,6 +226,55 @@ def test_a_row_only_in_the_actual_totals_is_a_discrepancy():
     ]
 
 
+IDLE = Totals(0, 0, Decimal("0.00"), 0, Decimal("0.00"))
+
+
+def test_an_idle_day_listed_by_only_one_side_is_not_a_discrepancy():
+    idle = make_total(
+        tickets=0, sales_units=0, sales_net=Decimal("0.00"), returns_units=0, returns_net=Decimal("0")
+    )
+    assert diff_control_totals([idle], {}) == []
+    assert diff_control_totals([], {(MAD, DAY): IDLE}) == []
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        {"tickets": 1},
+        {"sales_units": 1},
+        {"sales_net": Decimal("0.01")},
+        {"returns_units": 1},
+        {"returns_net": Decimal("0.01")},
+    ],
+)
+def test_a_one_sided_row_with_any_non_zero_number_is_a_discrepancy(number):
+    idle = {
+        "tickets": 0,
+        "sales_units": 0,
+        "sales_net": Decimal("0"),
+        "returns_units": 0,
+        "returns_net": Decimal("0"),
+    }
+    expected = make_total(**{**idle, **number})
+    assert diff_control_totals([expected], {}) == [
+        Discrepancy(MAD, DAY, "missing_in_actual", None, None, None)
+    ]
+    actual = Totals(
+        tickets=number.get("tickets", 0),
+        sales_units=number.get("sales_units", 0),
+        sales_net_local=number.get("sales_net", Decimal("0")),
+        returns_units=number.get("returns_units", 0),
+        returns_net_local=number.get("returns_net", Decimal("0")),
+    )
+    assert diff_control_totals([], {(MAD, DAY): actual}) == [
+        Discrepancy(MAD, DAY, "missing_in_expected", None, None, None)
+    ]
+
+
+def test_an_idle_row_present_on_both_sides_is_still_compared_with_the_busy_one():
+    assert diff_control_totals([make_total()], {(MAD, DAY): IDLE})[0].field == "tickets"
+
+
 def test_discrepancies_are_ordered_by_store_day_and_field():
     expected = [make_total(store_code=BCN, tickets=9), make_total(store_code=MAD, tickets=9)]
     actual = {(MAD, DAY): Totals(0, 0, Decimal("0"), 0, Decimal("0")), (BCN, DAY): MATCHING}
