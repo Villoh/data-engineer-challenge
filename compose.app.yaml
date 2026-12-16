@@ -1,0 +1,75 @@
+# Our services. The kit's docker-compose.yaml only runs the source system and Kafka; nothing here
+# depends on it, so the evaluator can provide their own (SOURCE_BASE_URL_DOCKER, KAFKA_BOOTSTRAP_SERVERS_DOCKER).
+name: de-app
+
+x-env: &env
+  RETAIL_IN_DOCKER: "1"
+  # Pass-through: values come from the shell, which the Makefile fills from .env.
+  SNOWFLAKE_ACCOUNT:
+  SNOWFLAKE_USER:
+  SNOWFLAKE_PRIVATE_KEY_PASSPHRASE:
+  SNOWFLAKE_ROLE:
+  SNOWFLAKE_WAREHOUSE:
+  SNOWFLAKE_DATABASE:
+  SNOWFLAKE_SCHEMA_PREFIX:
+  SOURCE_BASE_URL:
+  SOURCE_BASE_URL_DOCKER:
+  SOURCE_API_KEY:
+  KAFKA_BOOTSTRAP_SERVERS:
+  KAFKA_BOOTSTRAP_SERVERS_DOCKER:
+  KAFKA_GROUP_PREFIX:
+
+x-snowflake: &snowflake
+  SNOWFLAKE_PRIVATE_KEY_PATH: /run/secrets/rsa_key.p8
+
+x-key-mount: &key-mount
+  - ${SNOWFLAKE_PRIVATE_KEY_PATH:-./secrets/rsa_key.p8}:/run/secrets/rsa_key.p8:ro
+
+x-hosts: &hosts
+  - host.docker.internal:host-gateway
+
+services:
+  job:
+    profiles: [jobs]
+    build: { context: ., target: runtime }
+    image: retail-app
+    environment: { <<: [*env, *snowflake] }
+    volumes: *key-mount
+    extra_hosts: *hosts
+
+  test:
+    profiles: [jobs]
+    build: { context: ., target: dev }
+    image: retail-dev
+    environment: { RETAIL_IN_DOCKER: "1" }
+
+  stream:
+    build: { context: ., target: runtime }
+    image: retail-app
+    command: [stream]
+    restart: unless-stopped
+    environment: *env
+    extra_hosts: *hosts
+
+  api:
+    build: { context: ., target: runtime }
+    image: retail-app
+    command: [api]
+    restart: unless-stopped
+    ports: ["5000:5000"]
+    environment: { <<: [*env, *snowflake] }
+    volumes: *key-mount
+    extra_hosts: *hosts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: { context: ./web }
+    image: retail-web
+    restart: unless-stopped
+    ports: ["8080:80"]
+    depends_on:
+      api: { condition: service_healthy }
