@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Protocol
+
+from retail.domain.models import EnrichedLine
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,3 +56,14 @@ class Transformer(Protocol):
     def build(self) -> None:
         """Rebuild silver and gold from bronze (dbt). Idempotent."""
         ...
+
+
+class SalesLineReader(Protocol):
+    """Read side used by the reconciliation tool: every row of GOLD.V_SALES_LINES.
+
+    The view has no event_ts, so implementations fill the Unix epoch; reconciliation ignores it.
+    """
+
+    def sales_lines(self) -> Iterable[EnrichedLine]: ...
+
+    def close(self) -> None: ...
