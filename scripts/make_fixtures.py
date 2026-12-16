@@ -230,7 +230,7 @@ def main() -> None:
 
     # Catalog: a SKU whose price changed and one whose family changed, each with sales before and after.
     sales_by_sku: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
-    for e, v in ok:
+    for _e, v in ok:
         if sale(v) and single(v):
             for ln in v["lines"]:
                 sales_by_sku[ln["sku"]].append((ts(v), v["ticket_id"]))
