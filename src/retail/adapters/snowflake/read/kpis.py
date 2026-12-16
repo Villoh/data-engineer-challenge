@@ -8,7 +8,7 @@ from datetime import UTC
 from decimal import Decimal
 from typing import Any, Protocol
 
-from retail.ports.kpis import Freshness, ModelDayAgg, StoreDayAgg, StoreInfo
+from retail.ports.kpis import Freshness, KpiReadModel, ModelDayAgg, StoreDayAgg, StoreInfo
 
 
 class Connection(Protocol):
@@ -22,7 +22,7 @@ def _money(value: Any) -> Decimal:
     return value if isinstance(value, Decimal) else Decimal(str(value))
 
 
-class SnowflakeKpiReadModel:
+class SnowflakeKpiReadModel(KpiReadModel):
     def __init__(self, connect: Callable[[], Connection]) -> None:
         self._connect = connect
 

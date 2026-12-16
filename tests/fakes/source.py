@@ -10,12 +10,13 @@ from retail.ports.source import (
     ControlTotal,
     ExportFile,
     NotPublishedError,
+    SourceClient,
     SourceClock,
     StoreSnapshot,
 )
 
 
-class FakeSource:
+class FakeSource(SourceClient):
     def __init__(
         self,
         as_of: date,

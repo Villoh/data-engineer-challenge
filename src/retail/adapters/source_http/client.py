@@ -27,6 +27,7 @@ from retail.ports.source import (
     ControlTotal,
     ExportFile,
     NotPublishedError,
+    SourceClient,
     SourceClock,
     SourceRequestError,
     SourceUnavailableError,
@@ -42,7 +43,7 @@ BACKOFF_CAP_SECONDS = 8.0
 NOT_PUBLISHED = re.compile(r"aún no (está )?publicado", re.IGNORECASE)
 
 
-class HttpSourceClient:
+class HttpSourceClient(SourceClient):
     def __init__(
         self,
         settings: SourceSettings,

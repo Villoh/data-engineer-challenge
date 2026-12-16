@@ -8,7 +8,7 @@ from typing import Any
 from confluent_kafka import Consumer, KafkaException, TopicPartition
 
 from retail.config import KafkaSettings
-from retail.ports.events import Message
+from retail.ports.events import EventStream, Message
 
 _BROKER_TIMEOUT_S = 10.0
 
@@ -22,7 +22,7 @@ def consumer_config(settings: KafkaSettings, group: str) -> dict[str, Any]:
     }
 
 
-class KafkaEventStream:
+class KafkaEventStream(EventStream):
     def __init__(self, consumer: Any, topics: Sequence[str]) -> None:
         self._consumer = consumer
         self._consumer.subscribe(list(topics))

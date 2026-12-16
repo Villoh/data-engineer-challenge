@@ -18,7 +18,7 @@ from typing import Any, Protocol
 from snowflake.connector.errors import Error
 
 from retail.config import SnowflakeSettings
-from retail.ports.warehouse import PipelineRun
+from retail.ports.warehouse import PipelineRun, WarehouseWriter
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value  # naive TIMESTAMP_NTZ is UTC
 
 
-class SnowflakeWarehouse:
+class SnowflakeWarehouse(WarehouseWriter):
     def __init__(
         self,
         connect: Callable[[str], Connection],

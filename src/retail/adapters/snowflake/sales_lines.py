@@ -13,6 +13,7 @@ from snowflake.connector.errors import Error
 from retail.adapters.snowflake.connection import connect
 from retail.config import SnowflakeSettings
 from retail.domain.models import Channel, EnrichedLine, LineType
+from retail.ports.warehouse import SalesLineReader
 
 CHUNK_ROWS = 10_000
 # The view has no event_ts; the reconciliation does not compare it.
@@ -70,7 +71,7 @@ def _line(row: tuple[Any, ...]) -> EnrichedLine:
     )
 
 
-class SnowflakeSalesLines:
+class SnowflakeSalesLines(SalesLineReader):
     def __init__(self, connect: Callable[[], Connection]) -> None:
         self._connect = connect
         self._session: Connection | None = None

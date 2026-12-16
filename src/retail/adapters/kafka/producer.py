@@ -7,7 +7,7 @@ from typing import Any
 from confluent_kafka import KafkaError, Producer
 
 from retail.config import KafkaSettings
-from retail.ports.events import PublishError
+from retail.ports.events import EventPublisher, PublishError
 
 _QUEUE_FULL_WAIT_S = 1.0
 
@@ -16,7 +16,7 @@ def producer_config(settings: KafkaSettings) -> dict[str, Any]:
     return {"bootstrap.servers": settings.bootstrap_servers, "enable.idempotence": True}
 
 
-class KafkaEventPublisher:
+class KafkaEventPublisher(EventPublisher):
     def __init__(self, producer: Any) -> None:
         self._producer = producer
         self._failures: list[KafkaError] = []

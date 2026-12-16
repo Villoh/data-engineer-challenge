@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from retail.ports.events import Message, PublishError
+from retail.ports.events import EventPublisher, EventStream, Message, PublishError
 
 
-class InMemoryBus:
+class InMemoryBus(EventPublisher):
     def __init__(self) -> None:
         self._log: dict[str, list[Message]] = {}
         self._committed: dict[tuple[str, str], int] = {}
@@ -33,7 +33,7 @@ class InMemoryBus:
         return InMemoryConsumer(self, list(topics), group)
 
 
-class InMemoryConsumer:
+class InMemoryConsumer(EventStream):
     def __init__(self, bus: InMemoryBus, topics: list[str], group: str) -> None:
         self._bus, self._topics, self._group = bus, topics, group
         self._pos = {t: bus._committed.get((group, t), 0) for t in topics}

@@ -16,6 +16,7 @@ from retail.application.enrichment.message import encode_enriched
 from retail.application.ingest.reconcile import format_report, reconcile
 from retail.domain.models import Channel, ControlTotal, EnrichedLine, LineType, StoreRecord
 from retail.ports.source import StoreSnapshot
+from retail.ports.warehouse import SalesLineReader
 from tests.fakes.bus import InMemoryBus
 from tests.fakes.source import FakeSource
 
@@ -60,7 +61,7 @@ def store(code: str, pos: str) -> StoreRecord:
     )
 
 
-class FakeReader:
+class FakeReader(SalesLineReader):
     def __init__(self, lines) -> None:
         self.lines = list(lines)
 

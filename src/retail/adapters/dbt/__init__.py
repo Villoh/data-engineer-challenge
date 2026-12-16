@@ -13,6 +13,8 @@ import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from retail.ports.warehouse import Transformer
+
 log = logging.getLogger(__name__)
 
 # <repo>/dbt in a checkout and <image>/dbt in the image: the package is installed editable.
@@ -30,7 +32,7 @@ def _subprocess_run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(argv, capture_output=True, text=True, check=False)
 
 
-class DbtTransformer:
+class DbtTransformer(Transformer):
     def __init__(self, project_dir: Path = DEFAULT_PROJECT_DIR, *, run: Run = _subprocess_run) -> None:
         self.project_dir = project_dir
         self._run = run
