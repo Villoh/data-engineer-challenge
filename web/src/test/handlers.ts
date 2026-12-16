@@ -46,7 +46,7 @@ function badRange(params: URLSearchParams) {
 // Every day with an odd day-of-month has activity; the others are empty (has_data false, zeros).
 const hasData = (date: string) => Number(date.slice(8)) % 2 === 1;
 
-function countryKpis(country: string, from: string, to: string): Schemas["CountryDailyKpis"] {
+export function countryKpis(country: string, from: string, to: string): Schemas["CountryDailyKpis"] {
   const days = datesBetween(from, to).map((date): Schemas["CountryDay"] => {
     const active = hasData(date);
     return {
@@ -74,7 +74,7 @@ function countryKpis(country: string, from: string, to: string): Schemas["Countr
   };
 }
 
-function storeKpis(store: StoreList["stores"][number], from: string, to: string): Schemas["StoreKpis"] {
+export function storeKpis(store: StoreList["stores"][number], from: string, to: string): Schemas["StoreKpis"] {
   const days = datesBetween(from, to).map((date): Schemas["StoreDay"] => {
     const active = hasData(date);
     return {

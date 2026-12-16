@@ -1,0 +1,31 @@
+import { formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
+
+describe("formatMoney", () => {
+  it("shows two decimals and the currency symbol", () => {
+    expect(formatMoney(1000.5, "EUR")).toBe("€1,000.50");
+    expect(formatMoney(2800, "GBP")).toBe("£2,800.00");
+  });
+});
+
+describe("formatInt", () => {
+  it("groups thousands", () => {
+    expect(formatInt(1234)).toBe("1,234");
+  });
+});
+
+describe("formatRate", () => {
+  it("shows a percent with two decimals", () => {
+    expect(formatRate(0.0812)).toBe("8.12%");
+    expect(formatRate(0)).toBe("0.00%");
+  });
+
+  it("shows n/a when there are no sales to divide by", () => {
+    expect(formatRate(null)).toBe("n/a");
+  });
+});
+
+describe("formatLoadedAt", () => {
+  it("renders the instant in UTC so it does not depend on the browser timezone", () => {
+    expect(formatLoadedAt("2026-12-01T06:00:00Z")).toBe("2026-12-01 06:00 UTC");
+  });
+});
