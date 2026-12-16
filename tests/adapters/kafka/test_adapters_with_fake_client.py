@@ -62,6 +62,7 @@ class FakeConsumer:
     assigned: list[TopicPartition] = field(default_factory=list)
     positions: dict[tuple[str, int], int] = field(default_factory=dict)
     watermarks: dict[tuple[str, int], tuple[int, int]] = field(default_factory=dict)
+    committed_offsets: dict[tuple[str, int], int] = field(default_factory=dict)
     subscribed: list[str] = field(default_factory=list)
     consume_args: tuple[int, float] | None = None
     commits: list[tuple[list[tuple[str, int, int]], bool]] = field(default_factory=list)
@@ -86,6 +87,12 @@ class FakeConsumer:
             TopicPartition(tp.topic, tp.partition, self.positions[(tp.topic, tp.partition)])
             for tp in partitions
         ]
+
+    def committed(self, partitions, timeout=None):
+        def offset(tp):
+            return self.committed_offsets.get((tp.topic, tp.partition), INVALID_OFFSET)
+
+        return [TopicPartition(tp.topic, tp.partition, offset(tp)) for tp in partitions]
 
     def get_watermark_offsets(self, partition, timeout=None, cached=False):
         return self.watermarks[(partition.topic, partition.partition)]
@@ -198,6 +205,21 @@ def test_caught_up_treats_an_unfetched_position_as_the_start_of_the_partition():
 
     consumer.watermarks[("t", 0)] = (0, 0)
     assert stream(consumer).caught_up()  # both partitions are empty
+
+
+def test_caught_up_uses_the_committed_offset_when_the_position_is_unfetched():
+    # A group that committed up to the end fetches nothing, so its position stays invalid forever.
+    consumer = FakeConsumer(
+        assigned=[TopicPartition("t", 0)],
+        positions={("t", 0): INVALID_OFFSET},
+        watermarks={("t", 0): (0, 5)},
+        committed_offsets={("t", 0): 5},
+    )
+    s = stream(consumer)
+    assert s.caught_up()
+
+    consumer.committed_offsets[("t", 0)] = 4
+    assert not s.caught_up()
 
 
 def test_close_closes_the_consumer():
