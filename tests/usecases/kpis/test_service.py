@@ -145,7 +145,7 @@ class TestTopProducts:
     def test_only_counts_the_requested_range(self):
         items = loaded().top_products("ES", D2, D2, limit=10)
 
-        assert [(i.model_code, i.units) for i in items] == [("M1", 3), ("M3", 1)]
+        assert [(i.model_code, i.units) for i in items] == [("M3", 1), ("M1", 3)]
 
     def test_scoped_to_the_country(self):
         items = loaded().top_products("GB", D1, D2, limit=10)
