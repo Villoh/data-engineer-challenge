@@ -34,7 +34,7 @@ Medidos sobre `source-system/data`. **El dataset de evaluación es otro**: ningu
 | pos-b CSV: `;`, decimales con coma o punto, hora local | 152.586 filas | Parseo robusto **por valor**, no por tienda ni por fecha |
 | pos-b duplicados (`ticket_id`,`line_no`) | 2.361 | Deduplicar |
 | pos-b: fila en fichero de otro día | 5.282 | El día de negocio sale de `local_datetime`, no del nombre del fichero |
-| pos-b actualizado a v4.2 el 2026-10-12 (changelog) | ? | **Investigar** si cambia el formato; test con ficheros antes y después |
+| **pos-b v4.2 (changelog 2026-10-12): `gross_amount` y `net_amount` vienen intercambiados** desde el export del 10-12 (p. ej. `23.99;0.00;19.99;23.99;4.00`: la columna *gross* trae 19.99 y la *net* 23.99). Verificado en las 41 fechas: antes `gross = net + tax` en el 100 % de filas, desde el 10-12 `net = gross + tax` en el 100 %; ninguna fila ambigua salvo importes 0 | Detectar **por fila**, no por fecha (el dataset de evaluación puede mover el cambio): si `gross_col + tax == net_col` las columnas están cambiadas y el neto es `gross_col`. Ignorarlo infla las ventas ~20 % |
 | Catálogo: ops `I`/`U`/`D`; `after: null` en `D`; sin `before`; `seq` **no** monótono | 18.308 / 2.672 / 41 | Ordenar por (`changed_at`, `seq`). `D` cierra la vigencia pero conserva el histórico |
 | Rebajas (10-19) y nuevas familias `ABRIGOS`/`SOBRECAMISAS` (10-24) | cambios `U` | SCD2 de producto: familia y precio **vigentes en el momento de la venta** |
 | Tiendas: snapshot diario; nueva tienda (10-16); nueva región `IBERIA-ESTE` (10-19); otro atributo cambia (10-28) | 3 tiendas cambian de región | SCD2 de tienda construido por diferencias entre snapshots |
@@ -44,7 +44,7 @@ Medidos sobre `source-system/data`. **El dataset de evaluación es otro**: ningu
 | Reloj simulado: el día D se publica cuando el reloj ≥ D+1 | – | `run-day DATE` integra todo lo publicado hasta DATE; nunca mover el reloj |
 | `/v1/control-totals` por tienda y día, independiente del TPV | – | Test de reconciliación contra gold |
 
-Hipótesis a validar con control totals antes de dar nada por cerrado: tratamiento de `discount`, `qty=0`, devoluciones y redondeo.
+`discount` está resuelto: en pos-a `gross = qty·unit_price − discount` y `net = gross − tax`, así que `net_amount` **ya es neto de descuento**; se usa tal cual. Quedan por validar con control totals: `qty=0`, devoluciones y redondeo. La normalización de pos-b (separador decimal, intercambio de columnas) vive solo en SQL (silver); el dominio Python solo trata pos-a, que es lo que consume el stream.
 
 ## 2. Arquitectura
 

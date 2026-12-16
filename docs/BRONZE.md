@@ -31,3 +31,5 @@ Shared by `dbt` (DDL in `sql/bronze/`, silver models) and `ingest` (loaders). Ow
 - `BUSINESS_DATE` of a pos-a line is the date of `ts` in the store's timezone; for pos-b it is the date of `LOCAL_DATETIME`.
 - Store attributes (region) at the business date come from the daily snapshots; product attributes (family, list price) come from the catalog at the event instant.
 - `NET_AMOUNT_*` uses the source `net_amount` (already net of discount and tax). Lines with quantity 0 are excluded.
+- **pos-b swaps `GROSS_AMOUNT` and `NET_AMOUNT`** from the 2026-10-12 export (TPV v4.2). Detect it per row, never by date: if `GROSS_AMOUNT + TAX_AMOUNT = NET_AMOUNT` the columns are swapped and the real net is `GROSS_AMOUNT`. Bronze keeps the raw columns untouched; silver fixes it.
+- pos-b decimals use a comma or a dot, per value (`44,95` or `10.99`).
