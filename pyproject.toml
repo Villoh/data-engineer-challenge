@@ -31,7 +31,7 @@ build-backend = "hatchling.build"
 packages = ["src/retail"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "dbt/project_tests"]
 addopts = "-ra -m 'not snowflake and not kafka'"
 markers = [
     "snowflake: needs real Snowflake credentials (skipped by default)",
