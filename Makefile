@@ -6,8 +6,13 @@
 export
 
 APP := docker compose -f compose.app.yaml
+KEY := $(if $(SNOWFLAKE_PRIVATE_KEY_PATH),$(SNOWFLAKE_PRIVATE_KEY_PATH),./secrets/rsa_key.p8)
 
-.PHONY: help source deploy run-day backfill stream test api web mcp stop selfcheck load-test hooks dev-test
+.PHONY: check-key help source deploy run-day backfill stream test api web mcp stop selfcheck load-test hooks dev-test
+
+# Sin esta guardia Docker crearía un directorio en lugar del fichero de clave al montarlo.
+check-key:
+	@test -f "$(KEY)" || (echo "Falta la clave privada de Snowflake: $(KEY) (ver setup/snowflake_setup.sql y .env.example)"; exit 2)
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -15,14 +20,14 @@ help:
 source: ## Levanta el sistema origen (localhost:3001) y Kafka (localhost:19092)
 	docker compose up -d --build redpanda source-system
 
-deploy: ## Crea o actualiza tus objetos en Snowflake (idempotente)
+deploy: check-key ## Crea o actualiza tus objetos en Snowflake (idempotente)
 	$(APP) run --rm --build job deploy
 
-run-day: ## make run-day DATE=YYYY-MM-DD -> integra lo publicado hasta DATE (incluido)
+run-day: check-key ## make run-day DATE=YYYY-MM-DD -> integra lo publicado hasta DATE (incluido)
 	@test -n "$(DATE)" || (echo "Uso: make run-day DATE=YYYY-MM-DD"; exit 2)
 	$(APP) run --rm --build job run-day --date $(DATE)
 
-backfill: ## make backfill FROM=YYYY-MM-DD TO=YYYY-MM-DD
+backfill: check-key ## make backfill FROM=YYYY-MM-DD TO=YYYY-MM-DD
 	@test -n "$(FROM)" -a -n "$(TO)" || (echo "Uso: make backfill FROM=YYYY-MM-DD TO=YYYY-MM-DD"; exit 2)
 	$(APP) run --rm --build job backfill --from $(FROM) --to $(TO)
 
@@ -32,7 +37,7 @@ stream: ## Arranca tu procesamiento de eventos en segundo plano y devuelve el co
 test: ## Tus tests (unitarios, de contrato, de arquitectura), en contenedor y sin Snowflake
 	$(APP) run --rm --build test
 
-api: ## Levanta tu API en :5000 en segundo plano y devuelve el control
+api: check-key ## Levanta tu API en :5000 en segundo plano y devuelve el control
 	$(APP) up -d --build --wait api
 
 web: ## Levanta tu dashboard en :8080 en segundo plano y devuelve el control
