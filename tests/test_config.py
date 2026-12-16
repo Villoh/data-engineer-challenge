@@ -63,3 +63,17 @@ def test_outside_docker_the_plain_variables_win():
 
 def test_kafka_group_prefix_default_is_empty():
     assert KafkaSettings.from_env({"KAFKA_BOOTSTRAP_SERVERS": "a:1"}).group_prefix == ""
+
+
+def test_the_rejected_topic_defaults_to_sales_rejected():
+    assert KafkaSettings.from_env({"KAFKA_BOOTSTRAP_SERVERS": "b:9092"}).rejected_topic == "sales.rejected"
+
+
+def test_the_rejected_topic_can_be_set_from_the_environment():
+    env = {"KAFKA_BOOTSTRAP_SERVERS": "b:9092", "REJECTED_TOPIC": "dlq.sales"}
+    assert KafkaSettings.from_env(env).rejected_topic == "dlq.sales"
+
+
+def test_an_empty_rejected_topic_falls_back_to_the_default():
+    env = {"KAFKA_BOOTSTRAP_SERVERS": "b:9092", "REJECTED_TOPIC": ""}
+    assert KafkaSettings.from_env(env).rejected_topic == "sales.rejected"

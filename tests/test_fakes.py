@@ -3,8 +3,10 @@ from datetime import date
 import pytest
 
 from retail.ports.events import PublishError
+from retail.ports.rejections import RejectionSink
 from retail.ports.source import NotPublishedError
 from tests.fakes.bus import InMemoryBus
+from tests.fakes.rejections import InMemoryRejectionSink
 from tests.fakes.source import FakeSource
 
 
@@ -66,3 +68,13 @@ def test_fake_source_hides_days_the_clock_has_not_reached():
     assert src.control_totals(date(2026, 10, 2)) == []
     with pytest.raises(NotPublishedError):
         src.control_totals(date(2026, 10, 3))
+
+
+def test_the_rejection_sink_fake_implements_the_port_and_records_what_is_published():
+    sink = InMemoryRejectionSink()
+    assert isinstance(sink, RejectionSink)
+    sink.publish("pos-a.tickets/0/1", b'{"reason":"NOT_A_TICKET"}')
+    assert sink.documents() == [("pos-a.tickets/0/1", {"reason": "NOT_A_TICKET"})]
+    sink.fail_publish = True
+    with pytest.raises(PublishError):
+        sink.publish("k", b"v")

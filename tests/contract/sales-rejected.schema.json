@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sales.rejected",
+  "description": "Valor de cada mensaje del topic sales.rejected (JSON): un rechazo DEFINITIVO del stream. Clave del mensaje: <source_topic>/<partition>/<offset>, así que republicar el mismo rechazo es idempotente. Nunca contiene datos personales (sin customer, emails ni loyalty ids).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reason", "detail", "source_topic", "partition", "offset", "source_key", "rejected_at", "payload"],
+  "properties": {
+    "reason": {
+      "enum": ["MALFORMED_JSON", "NOT_A_TICKET", "MISSING_FIELD", "INVALID_VALUE", "UNKNOWN_STORE", "NO_FX_RATE"],
+      "description": "Mismo código que usa el stream y BRONZE.REJECTS. UNKNOWN_PRODUCT no está: una línea sin producto espera a su fila de catálogo y nunca es un rechazo definitivo"
+    },
+    "detail": {"type": "string", "description": "Qué falló, p. ej. el campo ausente o el código de tienda"},
+    "source_topic": {"type": "string"},
+    "partition": {"type": "integer", "minimum": 0},
+    "offset": {"type": "integer", "minimum": 0},
+    "source_key": {"type": ["string", "null"], "description": "Clave del mensaje de origen, si la tenía"},
+    "rejected_at": {"type": "string", "format": "date-time", "pattern": "Z$", "description": "UTC, ISO-8601"},
+    "payload": {"type": "string", "description": "Mensaje original como texto, con los datos personales eliminados. Si el JSON está truncado, el texto truncado"}
+  }
+}

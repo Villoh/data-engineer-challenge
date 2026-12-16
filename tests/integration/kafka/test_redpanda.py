@@ -5,17 +5,29 @@ Never uses the kit's source system or Kafka: its clock is global. Run with `pyte
 
 from __future__ import annotations
 
+import json
 import socket
 import subprocess
 import time
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
 
+import jsonschema
 import pytest
 from confluent_kafka.admin import AdminClient, NewTopic
 
+from retail.application.enrichment.rejected import encode_rejected
 from retail.config import KafkaSettings
-from retail.infrastructure.kafka import check_broker, kafka_publisher, kafka_stream
+from retail.domain.models import Rejection, RejectReason
+from retail.infrastructure.kafka import (
+    check_broker,
+    ensure_topic,
+    kafka_publisher,
+    kafka_rejection_sink,
+    kafka_stream,
+)
 from retail.ports.events import EventStream, Message
 
 pytestmark = pytest.mark.kafka
@@ -126,3 +138,51 @@ def test_messages_that_were_not_committed_are_delivered_again(settings: KafkaSet
     second.close()
 
     assert _values(replayed) == _values(seen)
+
+
+# --- the rejected topic ---
+
+
+def test_ensure_topic_creates_the_topic_and_can_run_again(settings: KafkaSettings):
+    name = f"it.rejected.{uuid.uuid4().hex[:8]}"
+    admin = AdminClient({"bootstrap.servers": settings.bootstrap_servers})
+
+    ensure_topic(settings, name)
+    ensure_topic(settings, name)  # idempotent: a restart of the stream does it again
+
+    assert name in admin.list_topics(timeout=10).topics
+
+
+def test_a_rejection_travels_through_the_sink_and_validates_against_its_schema(settings: KafkaSettings):
+    name = f"it.rejected.{uuid.uuid4().hex[:8]}"
+    ensure_topic(settings, name)
+    sink = kafka_rejection_sink(KafkaSettings(settings.bootstrap_servers, settings.group_prefix, name))
+    source = Message("pos-a.tickets", 1, 9, b"ES-VGO-001", b'{"type":"HEARTBEAT"}', {}, 0)
+    key, value = encode_rejected(
+        Rejection(RejectReason.NOT_A_TICKET, "no ticket_id"), source, datetime.now(UTC)
+    )
+
+    sink.publish(key, value)
+    assert sink.flush(timeout_s=30) == 0
+    sink.publish(key, value)  # a replay after a restart: same key
+    assert sink.flush(timeout_s=30) == 0
+
+    [first, second] = _read(kafka_stream(settings, [name], group="rejected"), 2)
+    assert first.key == second.key == b"pos-a.tickets/1/9"
+    document = json.loads(first.value)
+    schema = json.loads((Path(__file__).parents[2] / "contract" / "sales-rejected.schema.json").read_text())
+    jsonschema.validate(document, schema)
+    assert (document["reason"], document["partition"], document["offset"]) == ("NOT_A_TICKET", 1, 9)
+
+
+def test_a_dead_topic_fails_the_flush_in_seconds_instead_of_raising(settings: KafkaSettings):
+    # Not created and not auto-created by this broker, or created by the broker: either way flush must return.
+    name = f"it.rejected.{uuid.uuid4().hex[:8]}"
+    sink = kafka_rejection_sink(KafkaSettings(settings.bootstrap_servers, settings.group_prefix, name))
+    sink.publish("k", b"v")
+    started = time.monotonic()
+
+    lost = sink.flush(timeout_s=5)
+
+    assert lost in (0, 1)
+    assert time.monotonic() - started < 40

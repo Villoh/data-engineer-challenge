@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import jsonschema
 
@@ -100,7 +101,7 @@ class SpySource(FakeSource):
 
 
 def make_service(
-    bus: InMemoryBus, source: SpySource, time: FakeTime | None = None, **options: int
+    bus: InMemoryBus, source: SpySource, time: FakeTime | None = None, **options: Any
 ) -> EnrichmentService:
     reference = ReferenceFeed(source, now=time or FakeTime())
     return EnrichmentService(
