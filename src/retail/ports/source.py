@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
 
 from retail.domain.models import ControlTotal as ControlTotal  # re-exported: the port returns it
 from retail.domain.models import FxRate, StoreRecord
@@ -57,23 +57,29 @@ class StoreSnapshot:
     stores: tuple[StoreRecord, ...]
 
 
-class SourceClient(Protocol):
+class SourceClient(ABC):
+    @abstractmethod
     def clock(self) -> SourceClock: ...
 
+    @abstractmethod
     def list_exports(self, start: date, end: date) -> Sequence[ExportFile]:
         """Published exports with export_date in [start, end]."""
         ...
 
+    @abstractmethod
     def download_export(self, export: ExportFile) -> bytes:
         """Compressed bytes; implementations verify the sha256 and raise on mismatch."""
         ...
 
+    @abstractmethod
     def store_snapshot(self, day: date) -> StoreSnapshot:
         """Raises NotPublishedError if the day is not published yet."""
         ...
 
+    @abstractmethod
     def fx_rates(self, start: date, end: date) -> Sequence[FxRate]: ...
 
+    @abstractmethod
     def control_totals(self, day: date) -> Sequence[ControlTotal]:
         """Raises NotPublishedError if the day is not published yet."""
         ...

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Protocol
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,13 +47,17 @@ class Freshness:
     loaded_at: datetime
 
 
-class KpiReadModel(Protocol):
+class KpiReadModel(ABC):
+    @abstractmethod
     def freshness(self) -> Freshness | None:
         """Cheap marker (one row). None while nothing has been loaded."""
         ...
 
+    @abstractmethod
     def stores(self) -> Sequence[StoreInfo]: ...
 
+    @abstractmethod
     def store_days(self) -> Sequence[StoreDayAgg]: ...
 
+    @abstractmethod
     def model_days(self) -> Sequence[ModelDayAgg]: ...

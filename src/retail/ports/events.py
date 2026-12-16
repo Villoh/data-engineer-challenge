@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Protocol
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,27 +22,33 @@ class PublishError(Exception):
     pass
 
 
-class EventStream(Protocol):
+class EventStream(ABC):
     """A consumer-group subscription. Topics and group are fixed when the adapter is built."""
 
+    @abstractmethod
     def poll(self, max_messages: int = 500, timeout_s: float = 1.0) -> list[Message]:
         """Next messages, possibly none after the timeout."""
         ...
 
+    @abstractmethod
     def commit(self) -> None:
         """Commit the position of everything returned by poll so far."""
         ...
 
+    @abstractmethod
     def caught_up(self) -> bool:
         """True when the position has reached the end offsets of every assigned partition."""
         ...
 
+    @abstractmethod
     def close(self) -> None: ...
 
 
-class EventPublisher(Protocol):
+class EventPublisher(ABC):
+    @abstractmethod
     def publish(self, topic: str, key: str, value: bytes) -> None: ...
 
+    @abstractmethod
     def flush(self, timeout_s: float = 30.0) -> None:
         """Wait for delivery. Raises PublishError if anything was not delivered."""
         ...
