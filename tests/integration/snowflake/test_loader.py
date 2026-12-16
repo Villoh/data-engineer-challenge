@@ -118,7 +118,7 @@ def test_loaded_exports_see_the_files_in_pos_b_lines(warehouse):
 def test_fifty_thousand_rows_load_in_bulk_and_a_second_call_inserts_none(warehouse, capsys):
     rows = [
         {
-            "KAFKA_TOPIC": "pos-a.tickets",
+            "KAFKA_TOPIC": "bench",
             "KAFKA_PARTITION": 0,
             "KAFKA_OFFSET": offset,
             "KAFKA_KEY": "ES-BCN-001",
