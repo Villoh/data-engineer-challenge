@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound
+from retail.config import SnowflakeSettings
 from retail.ports.kpis import KpiReadModel
 
 Country = Literal["ES", "FR", "MX", "PT", "GB"]  # the enum of the contract, not a data assumption
@@ -122,7 +123,11 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
 
 
 def _read_model_from_env() -> KpiReadModel:
-    raise RuntimeError("the Snowflake read adapter is not wired yet (task A4)")
+    # Imported here so that importing this module (and the tests of create_app) does not load the driver.
+    from retail.adapters.snowflake.read import SnowflakeKpiReadModel, connect
+
+    settings = SnowflakeSettings.from_env()
+    return SnowflakeKpiReadModel(lambda: connect(settings))
 
 
 def app_from_env() -> FastAPI:
