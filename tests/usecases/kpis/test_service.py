@@ -3,8 +3,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound
 
+from retail.application.kpis import InvalidParams, KpiService, ReadModelUnavailable, StoreNotFound
 from tests.usecases.kpis.fake_read_model import (
     BCN,
     D1,
