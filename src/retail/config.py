@@ -101,3 +101,28 @@ class McpSettings:
         env = os.environ if env is None else env
         names = (name.strip() for name in env.get("MCP_ALLOWED_HOSTS", "").split(","))
         return cls(allowed_hosts=tuple(name for name in names if name))
+
+
+@dataclass(frozen=True, slots=True)
+class MetricsSettings:
+    port: int  # where the stream serves /metrics inside its container; 0 = do not serve
+    summary_every_s: float  # seconds between the stream's summary log lines; 0 = off
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> MetricsSettings:
+        env = os.environ if env is None else env
+        port = _number(env, "METRICS_PORT", "9100", int)
+        interval = _number(env, "METRICS_SUMMARY_INTERVAL_S", "30", float)
+        if not 0 <= port <= 65535:
+            raise ConfigError(f"METRICS_PORT must be between 0 and 65535, got {port}")
+        if interval < 0:
+            raise ConfigError(f"METRICS_SUMMARY_INTERVAL_S must not be negative, got {interval:g}")
+        return cls(port=port, summary_every_s=interval)
+
+
+def _number[T: (int, float)](env: Mapping[str, str], name: str, default: str, kind: type[T]) -> T:
+    raw = env.get(name) or default
+    try:
+        return kind(raw)
+    except ValueError:
+        raise ConfigError(f"{name} must be a number, got {raw!r}") from None
