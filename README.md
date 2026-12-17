@@ -74,15 +74,15 @@ Medido con el dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV 
 - `make reconcile`: **OK**. Vista y topic idénticos (338.413 líneas del TPV nuevo, 0 diferencias de campo) y gold = control totales del origen en los 42 días.
 - La API devuelve exactamente los control totales de una tienda y de un país, y los errores son `application/problem+json`.
 - `make selfcheck` 14/14 y `make test` en contenedor.
-- Tests: ~630 de Python (dominio, casos de uso, contrato OpenAPI y JSON Schema, arquitectura, fixtures), 87 del dashboard y 165 de dbt ejecutados contra Snowflake real (35 unitarios + 130 de datos).
+- Tests: 980 de Python (dominio, casos de uso, contrato OpenAPI y JSON Schema, arquitectura, fixtures), 217 del dashboard y 165 de dbt ejecutados contra Snowflake real (35 unitarios + 130 de datos).
 - Ejecutar el SQL en Snowflake de verdad encontró un fallo que ninguna prueba offline veía: `last_value … ignore nulls` sin ventana explícita abarca toda la partición y daba a cada día la última cotización.
 
 ## Qué he dejado fuera
 
-- **MCP**, CI y observabilidad más allá de logs estructurados.
-- **dbt incremental**: reconstruyo todo en cada `run-day`. Con millones de líneas habría que pasar a incremental por ventana de 5 días.
-- **DLQ en un topic** para los rechazos: hoy van a `BRONZE.REJECTS` / `SILVER.STG_REJECTED_ROWS` y al log.
-- Autenticación de la API y despliegue en la nube.
+- **Autenticación** de la API y del MCP, y despliegue en la nube.
+- **Un orquestador** (Airflow, Dagster): `run-day` lo lanza quien evalúa.
+- **Observabilidad con un recolector**: las métricas se exponen en formato Prometheus (`/metrics`) y en una línea de log, pero no hay Prometheus ni alertas.
+- **Incremental por defecto**: existe y está demostrado equivalente (ver abajo), pero con este volumen es más lento que reconstruir, así que es opcional.
 
 ## Límites conocidos
 
@@ -93,9 +93,23 @@ Medido con el dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV 
 - El conector de Snowflake imprime un `FutureWarning` y un aviso de proxy en cada comando.
 - La tienda `XX-TST-999` aparece en pos-a pero en ningún snapshot ni control total: se rechaza como `UNKNOWN_STORE` (1.360 mensajes).
 
+## Qué más he hecho
+
+Lo que figuraba como "con más tiempo" está hecho:
+
+- **Topic de rechazos** `sales.rejected`: los rechazos definitivos del stream, sin datos personales, con clave idempotente. Lo pendiente por una dimensión tardía no se publica. [Detalle](docs/arquitectura.md).
+- **Métricas**: latencia de publicación (y líneas por encima de 60 s), cola pendiente y su edad, frescura del stream y de la API. `/metrics` en la API y, solo dentro del contenedor, en el stream.
+- **CI y extremo a extremo**: `.github/workflows/ci.yml` y `scripts/e2e.sh`, que levanta su propio origen, mueve el reloj, ejecuta `run-day` y `make reconcile`, y falla si no comparó ningún día asentado. Lo ejecuté de verdad: 9 días, `RESULT: OK`, 4 días asentados comparados. No lo he ejecutado en GitHub. [Guía](docs/ci-e2e.md).
+- **dbt incremental** (opt-in con `DBT_INCREMENTAL=1`): equivalencia demostrada contra Snowflake real, 96 comparaciones sin diferencias y 5 escenarios. Con 338.000 líneas es un 29 % **más lento** que la reconstrucción completa (21,3 s frente a 16,4 s, mediana de 3), así que no es el valor por defecto: sirve para escalar. [Diseño y prueba](docs/incrementalidad.md).
+- **Servidor MCP** en `:7000/mcp` (`make mcp`): las cuatro herramientas del enunciado más `list_stores`, con el mismo JSON que la API. [Guía](docs/mcp.md).
+- **Dashboard rediseñado**: tema claro y oscuro, accesibilidad verificada (axe sin violaciones en navegador real, contraste medido), movimiento que respeta `prefers-reduced-motion`. [Diseño](docs/dashboard-diseno.md).
+
 ## Qué haría con más tiempo
 
-Incrementalidad en silver/gold, un topic de rechazos, métricas (latencia de publicación, tamaño de la cola pendiente, frescura) y una prueba de extremo a extremo automatizada en CI que levante el origen, mueva el reloj y ejecute `make reconcile`.
+- Un recolector de métricas con alertas (latencia de publicación, cola pendiente).
+- Ejecutar el e2e nocturno en GitHub y que publique su informe.
+- Incremental con ventana en un volumen donde compense, y modo multiproceso de las métricas de la API.
+- Probar el dashboard con un lector de pantalla real, y en Firefox y Safari.
 
 ## Uso de IA
 

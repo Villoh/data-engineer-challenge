@@ -42,6 +42,10 @@ La clave se escribe en `$RUNNER_TEMP/rsa_key.p8` con `umask 077` (modo 600), sin
 - Proyectos de compose propios (`de-e2e-<id>` para la app y `de-e2e-kit-<id>` para el kit): `make stop` del e2e nunca toca la API ni el dashboard del proyecto `de-app`. El `COMPOSE_PROJECT_NAME` del entorno gana al `name:` de `compose.app.yaml`.
 - `MAKEFLAGS=e` para que un `.env` local no pise los prefijos.
 
+### Límite local conocido
+
+El `docker-compose.yaml` del kit fija `container_name: de-redpanda` y `de-source-system`. Si queda un kit **parado** de una ejecución anterior (`docker ps -a`), el e2e falla en `make source` con "container name already in use". Bórralos con `docker rm de-redpanda de-source-system` y repite. En un runner limpio de GitHub no ocurre.
+
 ### Cuántos días
 
 El valor por defecto es `settle_days + 3` (9 hoy). `settle_days` se lee del valor por defecto de `make reconcile` en `retail.entrypoints.cli`, no se copia, así que si cambia allí cambia aquí. Con 9 días quedan 4 asentados al final. `reconcile` trata como *settling* los últimos `settle_days` días porque el origen entrega ~2 % de las líneas con 1-5 días de retraso; solo los días asentados cuentan como prueba.

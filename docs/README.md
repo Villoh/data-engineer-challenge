@@ -11,6 +11,10 @@
 | [modelo-de-datos.md](modelo-de-datos.md) | Bronze, silver, gold, `V_SALES_LINES` columna a columna, SCD2, FX y las reglas que impuso el dato con su evidencia | Comprobar los datos de la vista |
 | [verificacion.md](verificacion.md) | Tests por nivel, `make reconcile`, dbt, selfcheck, prueba de carga, resultados medidos y lo no verificado | Reproducir las comprobaciones |
 | [api-y-dashboard.md](api-y-dashboard.md) | Endpoints con ejemplos, errores, recarga y frescura, vistas y estados del dashboard | Probar la API o el dashboard |
+| [mcp.md](mcp.md) | Servidor MCP: herramientas, paridad con la API, seguridad y cómo conectarlo | Probar el MCP |
+| [dashboard-diseno.md](dashboard-diseno.md) | Sistema de diseño, accesibilidad verificada, movimiento y rendimiento del dashboard | Revisar la web |
+| [ci-e2e.md](ci-e2e.md) | Jobs de CI, el extremo a extremo y qué no demuestra | Reproducir la verificación automática |
+| [incrementalidad.md](incrementalidad.md) | dbt incremental: diseño, trampas, prueba de equivalencia y medidas | Entender por qué es opcional |
 
 ## Referencia interna (`referencia/`)
 

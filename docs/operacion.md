@@ -32,6 +32,10 @@ Todas son variables de entorno y solo `src/retail/config.py` las lee (dbt lee la
 | `KAFKA_BOOTSTRAP_SERVERS` | Sí | | backfill, run-day, stream, reconcile |
 | `KAFKA_BOOTSTRAP_SERVERS_DOCKER` | No | | Igual que `SOURCE_BASE_URL_DOCKER` |
 | `KAFKA_GROUP_PREFIX` | No | vacío | Prefijo de los grupos de consumo |
+| `REJECTED_TOPIC` | No | `sales.rejected` | stream: topic de rechazos definitivos |
+| `METRICS_PORT`, `METRICS_SUMMARY_INTERVAL_S` | No | `9100`, `30` | stream: `/metrics` (solo dentro del contenedor) y resumen en log; 0 los desactiva |
+| `MCP_ALLOWED_HOSTS` | No | vacío | mcp: nombres de host extra aceptados (localhost, `host.docker.internal` e IPs ya lo están) |
+| `DBT_INCREMENTAL`, `DBT_FULL_REFRESH`, `DBT_LOOKBACK_HOURS` | No | desactivado, desactivado, `6` | `run-day` y `backfill`: dbt incremental opcional ([incrementalidad.md](incrementalidad.md)). `deploy` siempre reconstruye |
 | `RETAIL_IN_DOCKER` | No | `1` en la imagen y en compose | Activa las variables `*_DOCKER` |
 
 Valores de ejemplo para el kit en la propia máquina (`.env.example`): `SOURCE_BASE_URL=http://localhost:3001`, `SOURCE_BASE_URL_DOCKER=http://host.docker.internal:3001`, `KAFKA_BOOTSTRAP_SERVERS=localhost:19092`, `KAFKA_BOOTSTRAP_SERVERS_DOCKER=host.docker.internal:29092`.
@@ -55,7 +59,8 @@ Valores de ejemplo para el kit en la propia máquina (`.env.example`): `SOURCE_B
 | `make load-test` | `docker compose --profile test run --rm load-test` | k6 del kit contra `TARGET_URL` (por defecto `http://host.docker.internal:5000`) |
 | `make dev-test` | `uv run pytest`, `lint-imports`, `ruff check`, `ruff format --check` | En el host con uv |
 | `make hooks` | `git config core.hooksPath .githooks` | Activa el hook de commits convencionales |
-| `make mcp` | nada | Imprime "No implementado (opcional)" y sale con 1 |
+| `make mcp` | `up -d --build --wait mcp` | (Opcional) Servidor MCP en `:7000/mcp`. Comprueba la clave como `api`. Ver [mcp.md](mcp.md) |
+| `make e2e` | `scripts/e2e.sh` | Extremo a extremo con su propio origen. **Mueve el reloj del origen**: se niega si ya hay uno en `:3001`. Ver [ci-e2e.md](ci-e2e.md) |
 
 `deploy`, `backfill`, `run-day`, `api` y `reconcile` comprueban antes que exista la clave y, si no, salen con código 2 (ver [Fallos frecuentes](#fallos-frecuentes)).
 
@@ -105,7 +110,7 @@ Mover el reloj publica en Kafka lo que pasa a estar ocurrido; el `stream` lo enr
 |---|---|---|
 | Reconstrucción de silver y gold en cada `run-day`, con 490k líneas | ~40 s | README |
 | Carga de 50.000 filas a bronze con *array binding* | 5 s (40 s con valores en línea) | commit `3a3ef20` |
-| `uv run pytest` (636 tests) | 10,8 s | medido en esta rama |
+| `uv run pytest` (980 tests) | ~40 s | medido en esta rama |
 | `make dev-test` (pytest, import-linter, ruff) | 12,5 s | medido en esta rama |
 | `make load-test` | 85 s: 15 s de calentamiento y 70 s de carga | `platform/k6/test.js` |
 | Ciclo del stream en reposo | hasta ~1 s (`poll` de 1 s); consulta el reloj del origen cada 5 s | `service.py`, `reference.py` |
