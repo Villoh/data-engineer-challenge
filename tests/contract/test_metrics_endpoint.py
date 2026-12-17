@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from fastapi.testclient import TestClient
 
 from retail.entrypoints.api import create_app
@@ -56,6 +58,27 @@ def test_a_failed_first_load_is_visible_and_nothing_is_stamped():
     assert found["retail_api_snapshot_reload_failures_total"] >= 1
     assert found["retail_api_snapshot_loaded_timestamp_seconds"] == 0  # 0 = never loaded
     assert found["retail_api_snapshot_age_seconds"] == 0
+
+
+def test_a_scrape_while_the_warehouse_is_down_still_answers_with_the_failure_counter():
+    read_model = FakeKpiReadModel()
+    with TestClient(create_app(read_model, poll_interval=0.01)) as c:
+        before = scraped(c)["retail_api_snapshot_reload_failures_total"]
+        read_model.error = ConnectionError("warehouse down")
+        deadline = time.monotonic() + 5
+        while (
+            scraped(c)["retail_api_snapshot_reload_failures_total"] == before and time.monotonic() < deadline
+        ):
+            time.sleep(0.01)
+        response = c.get("/metrics")
+
+    assert response.status_code == 200
+    assert scraped_value(response.text, "retail_api_snapshot_reload_failures_total") > before
+    assert scraped_value(response.text, "retail_api_snapshot_age_seconds") > 0  # the old snapshot still ages
+
+
+def scraped_value(text: str, name: str) -> float:
+    return samples(text)[name]
 
 
 def test_metrics_is_not_part_of_the_openapi():

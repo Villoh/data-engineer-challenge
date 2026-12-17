@@ -7,8 +7,8 @@ import urllib.error
 import urllib.request
 
 import pytest
-from retail.infrastructure.metrics import PrometheusMetrics, serve_metrics
 
+from retail.infrastructure.metrics import PrometheusMetrics, serve_metrics
 from retail.ports import metrics as m
 from tests.prometheus_text import samples
 
@@ -61,7 +61,13 @@ def test_the_output_has_help_and_type_lines():
 def test_two_instances_do_not_share_state_or_clash():
     first, second = PrometheusMetrics(), PrometheusMetrics()
     first.inc(m.STREAM_ENRICHED)
-    assert "retail_stream_enriched_total" not in samples(text(second))
+    assert samples(text(second))["retail_stream_enriched_total"] == 0
+
+
+def test_only_the_given_specs_are_registered():
+    body = text(PrometheusMetrics(m.API_SPECS))
+    assert "retail_api_snapshot_reloads_total" in body
+    assert "retail_stream_enriched_total" not in body
 
 
 def test_labels_other_than_the_declared_ones_are_refused():

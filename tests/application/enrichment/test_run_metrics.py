@@ -4,6 +4,7 @@ bound never stops the stream."""
 from __future__ import annotations
 
 import argparse
+import logging
 
 import pytest
 
@@ -14,7 +15,8 @@ from tests.fakes.rejections import InMemoryRejectionSink
 class FakePrometheus:
     instances: list[FakePrometheus] = []
 
-    def __init__(self) -> None:
+    def __init__(self, specs=None) -> None:
+        self.specs = specs
         self.served_on: list[int] = []
         self.closed = False
         FakePrometheus.instances.append(self)
@@ -78,6 +80,14 @@ def test_the_port_and_the_summary_interval_come_from_the_environment(wiring, mon
     assert wiring["service_kwargs"]["summary_every_s"] == 5.0
 
 
+def test_the_stream_registers_only_its_own_metrics(wiring):
+    from retail.ports.metrics import STREAM_SPECS
+
+    stream.run(argparse.Namespace())
+
+    assert FakePrometheus.instances[0].specs == STREAM_SPECS
+
+
 def test_port_zero_serves_nothing_but_still_measures(wiring, monkeypatch):
     monkeypatch.setenv("METRICS_PORT", "0")
 
@@ -93,7 +103,9 @@ def test_a_port_in_use_is_logged_and_the_stream_still_runs(wiring, caplog):
     assert stream.run(argparse.Namespace()) == 0
 
     assert wiring["served"] == 1
-    assert any("9100" in r.getMessage() for r in caplog.records)
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "metrics" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "9100" in warnings[0].getMessage()
 
 
 def test_the_metrics_server_is_closed_when_the_stream_ends(wiring):
