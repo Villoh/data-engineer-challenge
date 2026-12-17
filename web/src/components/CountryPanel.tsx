@@ -37,9 +37,14 @@ interface Props {
 
 export function CountryPanel({ country, range, lastBusinessDate }: Props) {
   const query = useCountryKpis({ country, ...range });
-  // Same endpoint, the period of the same length just before: no comparison if it has no data or fails.
+  // Same endpoint, the period of the same length just before. Compared only when it is at least as
+  // complete as the current one: with fewer days of data (history starting inside it, a failure)
+  // the change would be an artefact, not a trend.
   const previous = useCountryKpis({ country, ...previousRange(range) });
-  const before = previous.data?.days.some((d) => d.has_data) ? previous.data.totals : null;
+  const dataDays = (days?: { has_data: boolean }[]) => days?.filter((d) => d.has_data).length ?? 0;
+  const previousDays = dataDays(previous.data?.days);
+  const before =
+    previous.data && previousDays > 0 && previousDays >= dataDays(query.data?.days) ? previous.data.totals : null;
   const provisional = isSettling(range, lastBusinessDate);
   const noteId = useId();
   const days = rangeDays(range);
