@@ -88,7 +88,7 @@ Medido con el dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV 
 
 ## Qué más he hecho
 
-Lo que figuraba como "con más tiempo" está hecho:
+Más allá de lo que pedía el enunciado:
 
 - **Topic de rechazos** `sales.rejected`: los rechazos definitivos del stream, sin datos personales, con clave idempotente. Lo pendiente por una dimensión tardía no se publica. [Detalle](docs/arquitectura.md).
 - **Métricas**: latencia de publicación (y líneas por encima de 60 s), cola pendiente y su edad, frescura del stream y de la API. `/metrics` en la API y, solo dentro del contenedor, en el stream.
@@ -96,12 +96,6 @@ Lo que figuraba como "con más tiempo" está hecho:
 - **dbt incremental** (opt-in con `DBT_INCREMENTAL=1`): equivalencia demostrada contra Snowflake real, 96 comparaciones sin diferencias y 5 escenarios. Con 338.000 líneas es un 29 % **más lento** que la reconstrucción completa (21,3 s frente a 16,4 s, mediana de 3), así que no es el valor por defecto: sirve para escalar. [Diseño y prueba](docs/incrementalidad.md).
 - **Servidor MCP** en `:7000/mcp` (`make mcp`): las cuatro herramientas del enunciado más `list_stores`, con el mismo JSON que la API. [Guía](docs/mcp.md).
 - **Dashboard rediseñado**: tema claro y oscuro, accesibilidad verificada (axe sin violaciones en navegador real, contraste medido), movimiento que respeta `prefers-reduced-motion`. [Diseño](docs/dashboard-diseno.md).
-
-## Qué haría con más tiempo
-
-- Un recolector de métricas con alertas (latencia de publicación, cola pendiente).
-- Incremental con ventana en un volumen donde compense, y modo multiproceso de las métricas de la API.
-- Probar el dashboard con un lector de pantalla real, y en Firefox y Safari.
 
 ## Uso de IA
 
