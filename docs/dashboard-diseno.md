@@ -70,8 +70,8 @@ en `<head>` aplica el tema guardado antes del primer pintado (sin destello) y ac
 - Cabecera con marca, `h1`, insignia de frescura y selector de tema.
 - Barra de filtros compacta y fija al hacer scroll (solo desde `sm` y en pantallas altas, y solo entonces con
   desenfoque de fondo), con la duración del periodo. Cada panel muestra el país filtrado como chip de texto.
-- Selectores propios (País, Tienda, Límite) y selector de fecha propio (From, To): ver «Selector y
-  calendario» más abajo.
+- Selectores propios (País, Tienda, Límite) y un calendario de rango propio, compartido por From y To: ver
+  «Selector y calendario» más abajo.
 - Tarjetas KPI con jerarquía: Ventas destaca por tamaño y por un degradado suave de `accent-soft` a `sunken`
   (no por una franja lateral: no hay franjas de acento en el borde izquierdo en ninguna parte). Cada métrica
   lleva un chip redondo de 24 px con icono (tendencia, devolución, ticket, caja, moneda, porcentaje); el
@@ -99,7 +99,8 @@ puede darles estilo, así que se sustituyeron por componentes propios que siguen
 **Dependencia: ninguna.** Se midió el coste en un build mínimo de Vite (gzip): react-aria-components con
 Select y DatePicker, +100 kB; @radix-ui/react-select solo, +30 kB y sin selector de fecha. Ambos superaban el
 presupuesto de +25 kB. Los dos componentes hechos a mano cuestan +3,8 kB de JS y +1,0 kB de CSS gzip, con
-pruebas de teclado propias (`Select.test.tsx`, `DatePicker.test.tsx`).
+pruebas de teclado propias (`Select.test.tsx`, `DateRangePicker.test.tsx`). El calendario de rango que
+sustituyó a los dos calendarios sueltos añadió +1,5 kB gzip.
 
 `Select` (`web/src/components/Select.tsx`), patrón *select-only combobox*:
 
@@ -115,35 +116,78 @@ pruebas de teclado propias (`Select.test.tsx`, `DatePicker.test.tsx`).
   nombre (regiones en el selector de tienda). Opciones de 44 px. El desplegable se gira hacia arriba si no
   cabe y se desplaza para no salirse de la pantalla; las listas planas miden al menos 10 rem.
 
-`DatePicker` (`web/src/components/DatePicker.tsx`), patrón *date picker dialog*:
+`DateRangePicker` (`web/src/components/DateRangePicker.tsx`), patrón *date picker dialog* con un rango
+encima, como en Booking o Skyscanner:
 
-- Campo de texto que admite teclear la fecha en **formato ISO `YYYY-MM-DD`** (descrito con
-  `aria-describedby`). Se muestra ISO y no el formato local a propósito: es inequívoco entre ES, FR, PT, GB y
-  MX, donde «03/11» significa cosas distintas. Una fecha que no es real se rechaza antes de pedir nada a la
-  API («Enter dates as YYYY-MM-DD»).
-- Botón «Choose From date» que abre un diálogo modal (`aria-modal`, Tab no sale del diálogo) con la
-  cuadrícula del mes (`role="grid"`, semanas desde el lunes). Flechas: día y semana; Inicio y Fin: principio
-  y fin de semana; RePág y AvPág: mes; con Mayúsculas, año; Intro o Espacio eligen; Escape cancela. Elegir o
-  cancelar devuelve el foco al botón; los botones de mes y año conservan el foco. El título del mes es
-  `aria-live`. Hoy lleva `aria-current="date"` y un anillo; el día elegido, `aria-selected` (en colores
-  forzados, `Highlight`).
+- Dos campos de texto, From y To, que admiten teclear la fecha en **formato ISO `YYYY-MM-DD`** (descrito
+  con `aria-describedby`). Se muestra ISO y no el formato local a propósito: es inequívoco entre ES, FR, PT,
+  GB y MX, donde «03/11» significa cosas distintas. Una fecha que no es real se rechaza antes de pedir nada
+  a la API («Enter dates as YYYY-MM-DD»), y From posterior a To da «From must not be after To».
+- Cada campo tiene un botón («Choose start date», «Choose end date») y los dos abren **el mismo** diálogo
+  modal (`aria-modal`, Tab no sale de él). El diálogo se titula con el extremo que se está eligiendo
+  («Choose start date» o «Choose end date»), y el foco cae en el día de ese extremo.
+- Desde 768 px se ven dos meses seguidos con los controles de mes y año compartidos; por debajo, uno. Por
+  debajo de 30 rem es una hoja inferior sobre un velo; por debajo de 22 rem los días bajan de 44 a 42 px
+  para que una semana quepa en 320 px sin desplazamiento lateral.
+
+Modelo del rango (función pura `pickDay` en `web/src/lib/dates.ts`, con su prueba):
+
+- Abrir desde From empieza por el inicio. El primer clic o Intro fija el inicio y deja el fin pendiente
+  (el título pasa a «Choose end date» y la línea de estado dice «Start 1 October 2026. Choose the end
+  date.»); el segundo fija el fin. Si el fin es anterior al inicio, se intercambian (sin error). Un tercer
+  clic empieza un rango nuevo.
+- Abrir desde To con un rango válido mueve solo el fin; con un rango inválido empieza por el inicio.
+- Mientras el fin está pendiente, la banda se dibuja hasta el día bajo el puntero o con el foco, y ese día
+  lleva un anillo discontinuo; nunca pasa de «data up to».
+- Con los dos extremos, en escritorio el diálogo se cierra, el foco vuelve al botón del campo y el
+  anunciador global dice «From 1 October 2026 to 6 November 2026, 37 days». En la hoja inferior no se
+  cierra solo: aparece «Done», porque cerrar con el segundo toque taparía el resultado al instante y un
+  toque fallido en un móvil se corrige con otro toque antes de confirmar. Escape, el velo o un clic fuera
+  cancelan: los campos no cambian hasta confirmar, así que no hay nada que restaurar.
+- El rango vive en el mismo estado que antes (los campos); la validación y el chip «Period N days» no
+  cambian.
+
+Dibujo: inicio y fin son círculos rellenos (`accent`, texto `on-accent`); los días intermedios llevan una
+banda `accent-soft` que une las celdas, se redondea en los bordes de cada semana y sigue en la fila
+siguiente. Hoy lleva un anillo y `aria-current="date"`. El color nunca es la única señal: banda, círculos y
+el nombre de cada día («start of range», «end of range», «in range», además de `aria-selected`). Con
+contraste alto la banda lleva bordes `accent`; en colores forzados, bordes `Highlight` y círculos
+`Highlight`/`HighlightText`. No se anima (nada que quitar con movimiento reducido).
+
+Mapa de teclado (en la cuadrícula):
+
+| Tecla | Acción |
+|---|---|
+| Flechas izquierda/derecha | Día anterior/siguiente (cruza al otro mes visible) |
+| Flechas arriba/abajo | Mismo día de la semana anterior/siguiente |
+| Inicio / Fin | Lunes / domingo de la semana |
+| RePág / AvPág | Mes anterior/siguiente |
+| Mayús + RePág / AvPág | Año anterior/siguiente |
+| Intro o Espacio | Elige el día (inicio o fin, según el título) |
+| Escape | Cierra sin cambiar nada y devuelve el foco al botón del campo |
+| Tab / Mayús + Tab | Recorre los botones de mes y año, el día con foco y «Done»; no sale del diálogo |
+
+Los botones de mes y año conservan el foco; los títulos de mes son `aria-live`.
+
 - Los días posteriores a «data up to» están deshabilitados (`aria-disabled`, tachados, «not loaded yet» en
   el nombre); al intentar elegir uno, la línea de estado del diálogo explica por qué y la leyenda lo repite.
 - La API no publica la primera fecha con datos, así que no se deshabilita nada por delante: los días **sin
   datos** se pueden elegir (un rango puede incluirlos) y llevan una franja rayada y «no data» en su nombre.
-  Salen de `/v1/kpis/daily` para el mes visible: la cuadrícula se pinta al instante y las marcas llegan
-  después sin mover nada; la consulta espera 200 ms a que el mes deje de cambiar (no una por tecla); si una
-  consulta de país ya en caché cubre el mes (normalmente la del panel), responde sin petición.
-- Por debajo de 30 rem el calendario es una hoja inferior sobre un velo, con desplazamiento propio si no cabe
-  en alto. Por encima, un desplegable anclado que se desplaza para no salirse de la pantalla.
+  Salen de `/v1/kpis/daily` para los meses visibles, en una sola consulta: la cuadrícula se pinta al
+  instante y las marcas llegan después sin mover nada; la consulta espera 200 ms a que los meses dejen de
+  cambiar (no una por tecla); si una consulta de país ya en caché los cubre, responde sin petición. Sobre la
+  banda la raya pasa a `muted` y sobre un círculo relleno a `on-accent`, para seguir en ≥ 3:1.
 
 Partes de los patrones APG que **no** se implementaron:
 
-- Calendario: sin botones OK y Cancelar (Intro o clic eligen, Escape cancela); el nombre del botón del
-  calendario no cambia para incluir la fecha elegida (el campo de texto de al lado la muestra); no hay aviso
-  en vivo de «las flechas navegan por las fechas»; los botones de año anterior y siguiente nunca se
-  deshabilitan (la API no da la primera fecha con datos); el fondo no es `inert` (solo `aria-modal` y el
-  bloqueo de Tab); no se puede deslizar entre meses en pantallas táctiles.
+- Calendario: sin botones OK y Cancelar en escritorio (Intro o clic eligen, Escape cancela; en la hoja
+  inferior hay «Done»); el nombre del botón no incluye la fecha elegida (el campo de al lado la muestra); no
+  hay aviso en vivo de «las flechas navegan por las fechas»; los botones de año anterior y siguiente nunca
+  se deshabilitan (la API no da la primera fecha con datos); el fondo no es `inert` (solo `aria-modal` y el
+  bloqueo de Tab); no se puede deslizar entre meses en pantallas táctiles. APG no define un patrón de rango:
+  el nombre de cada día y el anuncio final suplen esa parte; la vista previa de la banda no se anuncia día a
+  día (solo el resultado). Con el puntero, la vista previa sigue al día bajo el puntero; con teclado, al día
+  con foco.
 - Selector: sin opciones deshabilitadas (no hacen falta); Alt+Abajo se comporta como Abajo (abre sobre la
   opción elegida, que es lo que pide APG); el listbox no es una parada de tabulación aparte, como manda el
   patrón *select-only*.
@@ -174,9 +218,10 @@ Lista verificada:
 
 | Comprobación | Resultado |
 |---|---|
-| axe-core en Vitest (9 estados × 2 temas, incluidos los dos listbox y el calendario abiertos; parte de `npm test`) | 0 violaciones |
+| axe-core en Vitest (cargado, error, vacío, selector de país y calendario de rango abiertos en claro; cargado en oscuro; parte de `npm test`) | 0 violaciones |
 | axe-core en Chromium (6 estados y 3 estados abiertos × 2 temas × 1440 y 375 px) | 0 violaciones en las 36 páginas |
-| Teclado: elegir país y rango de fechas solo con teclado | Hecho en Chromium (País por letra, From con RePág, To con un día no cargado rechazado y explicado) |
+| axe-core en Chromium sobre el calendario de rango abierto (rango elegido y fin pendiente × 2 temas × 1440 y 375 px) | 0 violaciones en las 8 páginas |
+| Teclado: elegir país y rango de fechas solo con teclado | Hecho en Chromium: «Choose start date», RePág, Inicio, Abajo, Intro (inicio), AvPág, Derecha ×2, Intro (fin); campos, chip y anuncio actualizados; desde To, Escape deja el rango igual y devuelve el foco |
 | Contraste de lo que axe no decide, medido a mano | 116 medidas, 0 bajo el mínimo (tabla abajo) |
 | Parejas de tokens en `theme.test.ts` | ≥ 4,5:1 texto, ≥ 3:1 gráficos, ambos temas |
 | Teclado: recorrido completo | 12 paradas (10 controles), foco visible en todas, sin trampas |
@@ -257,7 +302,11 @@ Añadidos con los nuevos componentes (fijados en `theme.test.ts`):
 | Icono de chip: accent-ink sobre accent-soft | 3:1 | 5,9 | 7,81 |
 | Icono de chip: series-2 sobre series-2-soft | 3:1 | 3,84 | 5,85 |
 | Franja «sin datos» del calendario: border-strong sobre surface | 3:1 | 3,64 | 3,7 |
-| Día elegido: on-accent sobre accent | 4.5:1 | 5,22 | 8,41 |
+| Día elegido (inicio y fin del rango): on-accent sobre accent | 4.5:1 | 5,22 | 8,41 |
+| Día dentro del rango: fg sobre la banda accent-soft (fijado en `theme.test.ts`) | 4.5:1 | 14,39 | 10,84 |
+| Anillo de hoy y del fin pendiente: accent sobre la banda | 3:1 | 4,37 | 5,85 |
+| Raya «sin datos» sobre la banda: muted sobre accent-soft | 3:1 | 5,61 | 4,86 |
+| Raya «sin datos» sobre un extremo: on-accent sobre accent | 3:1 | 5,22 | 8,41 |
 
 Con los desplegables abiertos, axe deja además como incompletos el contenido tapado por el desplegable
 (`bgOverlap`), las opciones parcialmente fuera de la caja con scroll de la lista (`elmPartiallyObscured`; fg
@@ -269,7 +318,7 @@ Pantalla cargada a 1440 px, solo teclado: **12 paradas de tabulación**, todas c
 2 px, sin trampas: después de la última, el foco sale al navegador, y `Mayús+Tab` recorre hacia atrás.
 
 Las 12 paradas son 10 controles. Cada fecha tiene dos paradas: el campo de texto, que dibuja el anillo en su
-marco, y el botón del calendario. Antes, con los campos de fecha nativos de Chrome, eran 16 paradas: cuatro
+marco, y su botón del calendario (los dos botones abren el mismo calendario de rango). Antes, con los campos de fecha nativos de Chrome, eran 16 paradas: cuatro
 por fecha.
 
 | Paradas | Control |
@@ -277,8 +326,8 @@ por fecha.
 | 1 | Enlace «Skip to content» (lleva el foco a `<main>`) |
 | 2 | Grupo de tema (una sola parada; las flechas cambian de opción) |
 | 3 | País (combobox) |
-| 4–5 | Fecha «From» (campo de texto, botón del calendario) |
-| 6–7 | Fecha «To» (campo de texto, botón del calendario) |
+| 4–5 | Fecha «From» (campo de texto, botón «Choose start date») |
+| 6–7 | Fecha «To» (campo de texto, botón «Choose end date») |
 | 8 | «Show table» del gráfico de ventas |
 | 9 | «Show table» del gráfico de devoluciones |
 | 10 | «Show all 28 days» de la tabla diaria |
@@ -336,13 +385,13 @@ Build de producción (gzip), antes del rediseño y ahora:
 
 | Recurso | Antes | Ahora |
 |---|---|---|
-| JS principal | 83,49 kB | 92,89 kB |
-| CSS | 4,01 kB | 8,55 kB |
+| JS principal | 83,49 kB | 94,13 kB |
+| CSS | 4,01 kB | 8,83 kB |
 | Chunk de gráficos (carga diferida) | 126,93 kB | 128,60 kB |
 | Fuentes (woff2, por `unicode-range`) | 0 | 69,4 kB en una página ES/FR/PT/EN; latin-ext solo si hace falta |
 
-Total sin fuentes: +15,6 kB gzip. De ellos, +5,5 kB son de la última ronda: el selector y el calendario
-propios, la nota de moneda y los chips de icono.
+Total sin fuentes: +17,1 kB gzip. De ellos, +5,5 kB son del selector y el calendario propios, la nota de
+moneda y los chips de icono, y +1,5 kB del calendario de rango que unió From y To.
 
 Tarea larga del hilo principal (CPU a 4×, build de producción, API real): la primera renderización de
 Recharts de todos los gráficos en un mismo commit era una tarea de 233–235 ms (1440 px) y 192–195 ms
@@ -362,6 +411,7 @@ usan `playwright-cli` (herramienta opcional del host, no es dependencia de `web/
 cd web
 npm run dev                                  # :5173, reenvía /api a localhost:5000
 sh visual-checks/run.sh shots                # capturas: 3 anchos × 2 temas y los estados
+sh visual-checks/run.sh range                # calendario de rango: capturas, modos, axe abierto, teclado
 sh visual-checks/run.sh axe-browser          # axe en Chromium, 36 páginas (incluye desplegables abiertos)
 sh visual-checks/run.sh contrast-compute     # contraste aplanado de lo que axe no decide
 sh visual-checks/run.sh keyboard             # recorrido de teclado
