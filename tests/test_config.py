@@ -2,6 +2,7 @@ import pytest
 
 from retail.config import (
     ConfigError,
+    DbtSettings,
     KafkaSettings,
     McpSettings,
     MetricsSettings,
@@ -128,3 +129,33 @@ def test_invalid_metrics_settings_name_the_variable(name, value):
 
 def test_port_zero_turns_the_metrics_server_off():
     assert MetricsSettings.from_env({"METRICS_PORT": "0"}).port == 0
+
+
+# --- how dbt builds silver and gold ---
+
+
+def test_dbt_settings_default_to_incremental_with_a_six_hour_lookback():
+    settings = DbtSettings.from_env({})
+    assert (settings.full_refresh, settings.lookback_hours) == (False, 6)
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes"])
+def test_dbt_full_refresh_is_switched_on_by_the_environment(value):
+    assert DbtSettings.from_env({"DBT_FULL_REFRESH": value}).full_refresh is True
+
+
+@pytest.mark.parametrize("value", ["", "0", "false", "no"])
+def test_dbt_full_refresh_stays_off_for_anything_else_that_is_clearly_off(value):
+    assert DbtSettings.from_env({"DBT_FULL_REFRESH": value}).full_refresh is False
+
+
+def test_an_unrecognised_full_refresh_value_is_an_error_not_a_silent_off():
+    with pytest.raises(ConfigError, match="DBT_FULL_REFRESH"):
+        DbtSettings.from_env({"DBT_FULL_REFRESH": "maybe"})
+
+
+def test_the_lookback_comes_from_the_environment_and_must_be_a_whole_number_of_hours():
+    assert DbtSettings.from_env({"DBT_LOOKBACK_HOURS": "24"}).lookback_hours == 24
+    for bad in ("soon", "-1", "1.5"):
+        with pytest.raises(ConfigError, match="DBT_LOOKBACK_HOURS"):
+            DbtSettings.from_env({"DBT_LOOKBACK_HOURS": bad})

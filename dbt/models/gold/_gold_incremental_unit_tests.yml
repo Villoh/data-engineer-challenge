@@ -1,0 +1,227 @@
+version: 2
+
+# The incremental branch of fct_sales_line. A line is recomputed when its silver row differs from the stored one, when the
+# versions of its store or SKU changed (hash_agg of the dimension rows of that key) or when the rate
+# it was converted with is no longer the current one. Keys that must disappear come back with `_deleted: true`.
+unit_tests:
+  - name: fct_sales_line_incremental_a_line_that_did_not_change_is_not_recomputed
+    model: fct_sales_line
+    description: 'Same silver row, same store and product versions, same rate: nothing to do'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'A', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows:
+          - {line_key: 'A-1', ticket_id: 'A', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'STORE', quantity: 1, net_amount_local: 10, currency: 'EUR', net_amount_eur: 10, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a', _line_hash: 6416479511579949419, _store_hash: -2202933634710016978, _product_hash: -2260331781290474470, _units_per_eur: 1, _deleted: false}
+    expect:
+      rows: []
+
+  - name: fct_sales_line_incremental_a_corrected_silver_line_is_recomputed
+    model: fct_sales_line
+    description: 'A new version changed the quantity and the amount'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'A', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 3, net_amount_local: 30, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows:
+          - {line_key: 'A-1', ticket_id: 'A', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'STORE', quantity: 1, net_amount_local: 10, currency: 'EUR', net_amount_eur: 10, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a', _line_hash: 6416479511579949419, _store_hash: -2202933634710016978, _product_hash: -2260331781290474470, _units_per_eur: 1, _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'A', line_no: 1, quantity: 3, net_amount_local: 30, net_amount_eur: 30, _deleted: false}
+
+  - name: fct_sales_line_incremental_a_late_catalog_row_re_enriches_the_lines_of_that_sku
+    model: fct_sales_line
+    description: 'A later catalog version changes family and price of a sale that was already loaded'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'A', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'ABRIGOS', list_price_eur: 34.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows:
+          - {line_key: 'A-1', ticket_id: 'A', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'STORE', quantity: 1, net_amount_local: 10, currency: 'EUR', net_amount_eur: 10, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a', _line_hash: 6416479511579949419, _store_hash: -2202933634710016978, _product_hash: -2260331781290474470, _units_per_eur: 1, _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'A', family: 'ABRIGOS', list_price_eur: 34.95, _product_hash: -6757414546827416166, _deleted: false}
+
+  - name: fct_sales_line_incremental_a_republished_fx_rate_converts_the_line_again
+    model: fct_sales_line
+    description: 'The rate of the business date was published again with another value'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'A', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'GBP', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'GBP', units_per_eur: 0.87}
+      - input: this
+        rows:
+          - {line_key: 'A-1', ticket_id: 'A', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'STORE', quantity: 1, net_amount_local: 10, currency: 'GBP', net_amount_eur: 11.63, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a', _line_hash: -7935338857712108493, _store_hash: -2202933634710016978, _product_hash: -2260331781290474470, _units_per_eur: 0.86, _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'A', net_amount_eur: 11.49, _units_per_eur: 0.87, _deleted: false}
+
+  - name: fct_sales_line_incremental_a_store_change_re_enriches_its_lines
+    model: fct_sales_line
+    description: 'The store version set changed, so the region is looked up again'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'A', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-ESTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows:
+          - {line_key: 'A-1', ticket_id: 'A', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'STORE', quantity: 1, net_amount_local: 10, currency: 'EUR', net_amount_eur: 10, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a', _line_hash: 6416479511579949419, _store_hash: -2202933634710016978, _product_hash: -2260331781290474470, _units_per_eur: 1, _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'A', region: 'IBERIA-ESTE', _store_hash: 988504554190507851, _deleted: false}
+
+  - name: fct_sales_line_incremental_a_line_that_left_silver_is_deleted
+    model: fct_sales_line
+    description: 'A newer version has quantity 0: silver dropped the line and the fact must follow'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows: []
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows:
+          - {line_key: 'A-1', ticket_id: 'A', line_no: 1, line_type: 'SALE', business_date: '2026-10-20', store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, channel: 'STORE', quantity: 1, net_amount_local: 10, currency: 'EUR', net_amount_eur: 10, event_ts_utc: '2026-10-20 10:00:00', source_system: 'pos-a', _line_hash: 6416479511579949419, _store_hash: -2202933634710016978, _product_hash: -2260331781290474470, _units_per_eur: 1, _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'A', line_no: 1, _deleted: true}
+
+  - name: fct_sales_line_incremental_a_line_excluded_before_gets_in_when_its_product_arrives
+    model: fct_sales_line
+    description: 'No SKU history at first (excluded), then the catalog row arrives: the line is added without a new silver version'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'B', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-2', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+          - {sku: 'S-2', model_code: 'M1', family: 'ABRIGOS', list_price_eur: 34.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows: []
+    expect:
+      rows:
+        - {ticket_id: 'B', sku: 'S-2', family: 'ABRIGOS', _deleted: false}
+
+  - name: fct_sales_line_incremental_a_line_with_no_product_yet_produces_no_row
+    model: fct_sales_line
+    description: 'Still no SKU history: it stays out (a tombstone for a key that is not there is harmless)'
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pos_a_lines')
+        rows:
+          - {ticket_id: 'B', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-9', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-20 10:00:00', business_date: '2026-10-20', source_system: 'pos-a'}
+      - input: ref('stg_pos_b_lines')
+        rows: []
+      - input: ref('dim_store')
+        rows:
+          - {store_code: 'ES-BCN-001', region: 'IBERIA-NORTE', country_code: 'ES', valid_from: '2026-10-01', valid_to: null}
+      - input: ref('dim_product')
+        rows:
+          - {sku: 'S-1', model_code: 'M1', family: 'VESTIDOS', list_price_eur: 49.95, valid_from: '2026-08-01 00:00:00', valid_to: null}
+      - input: ref('fct_fx_rate')
+        rows:
+          - {rate_date: '2026-10-20', currency: 'EUR', units_per_eur: 1}
+      - input: this
+        rows: []
+    expect:
+      rows:
+        - {ticket_id: 'B', line_no: 1, _deleted: true}
+

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -74,3 +75,29 @@ def test_a_missing_dbt_executable_is_reported_clearly(tmp_path):
 def test_the_default_project_is_the_dbt_directory_of_the_repository():
     assert (DEFAULT_PROJECT_DIR / "dbt_project.yml").exists()
     assert DbtTransformer().project_dir == DEFAULT_PROJECT_DIR
+
+
+def argv_of(**options) -> list[str]:
+    calls: list[list[str]] = []
+    DbtTransformer(Path("/p"), run=lambda argv: calls.append(argv) or completed(0), **options).build()
+    return calls[0]
+
+
+def test_by_default_the_run_is_incremental_and_carries_the_lookback_as_a_dbt_var():
+    argv = argv_of()
+    assert "--full-refresh" not in argv
+    assert json.loads(argv[argv.index("--vars") + 1]) == {"incremental_lookback_hours": 6}
+
+
+def test_a_full_refresh_rebuilds_every_incremental_model_from_scratch():
+    assert "--full-refresh" in argv_of(full_refresh=True)
+
+
+def test_the_lookback_can_be_changed():
+    argv = argv_of(lookback_hours=24)
+    assert json.loads(argv[argv.index("--vars") + 1]) == {"incremental_lookback_hours": 24}
+
+
+def test_the_transformer_says_which_mode_it_runs_in():
+    assert DbtTransformer(Path("/p")).full_refresh is False
+    assert DbtTransformer(Path("/p"), full_refresh=True).full_refresh is True

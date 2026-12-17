@@ -1,0 +1,217 @@
+version: 2
+
+# The incremental branch of the silver lines models: what each run recomputes (the delta, with `_deleted: true`
+# rows for keys that must disappear). Watermark = latest `_loaded_at` already in the table, minus the lookback.
+# They need Snowflake with the models built once (dbt run --empty), like the other unit tests.
+unit_tests:
+  - name: pos_a_lines_incremental_recomputes_only_the_lines_loaded_since_the_watermark
+    model: stg_pos_a_lines
+    description: 'Watermark is 10:00 minus 1 h = 09:00: the new version of T1 (loaded 12:00) is recomputed, T2 (loaded 08:00) is not touched'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: false, loaded_at: '2026-10-02 10:00:00'}
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 5, net_amount: 50, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 12:00:00'}
+          - {ticket_id: 'T2', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 08:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+      - input: this
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+          - {ticket_id: 'T2', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 08:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, quantity: 5, net_amount_local: 50, _loaded_at: '2026-10-02 12:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+
+  - name: pos_a_lines_incremental_deletes_a_line_whose_latest_version_has_quantity_zero
+    model: stg_pos_a_lines
+    description: 'A key that no longer has a line gets a tombstone, otherwise its old row would stay'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: false, loaded_at: '2026-10-02 10:00:00'}
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 0, net_amount: 0, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 12:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+      - input: this
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, _deleted: true}
+
+  - name: pos_a_lines_incremental_a_message_inside_the_lookback_is_recomputed_to_the_same_row
+    model: stg_pos_a_lines
+    description: 'Reprocessing the overlap is idempotent: loaded 09:30, inside the 1 h lookback of the 10:00 watermark'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 09:30:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+      - input: this
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'T1', line_no: 1, quantity: 1, business_date: '2026-10-02', _deleted: false}
+
+  - name: pos_a_lines_incremental_a_store_that_becomes_known_brings_its_old_lines
+    model: stg_pos_a_lines
+    description: 'Lines of a store with no snapshot are excluded; when its first snapshot arrives they must appear although their messages are old'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 10:00:00'}
+          - {ticket_id: 'M1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'MX-MEX-002', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 23:30:00', is_valid: true, is_latest: true, loaded_at: '2026-10-01 01:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+          - {snapshot_date: '2026-10-01', store_code: 'MX-MEX-002', timezone: 'America/Mexico_City'}
+      - input: this
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'M1', line_no: 1, business_date: '2026-10-01', _timezone: 'America/Mexico_City', _deleted: false}
+
+  - name: pos_a_lines_incremental_a_timezone_change_recomputes_the_lines_of_that_store
+    model: stg_pos_a_lines
+    description: 'Business date depends on the store timezone: 23:30 UTC is the 2nd in Madrid and still the 1st in Mexico City'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 23:30:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 01:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'America/Mexico_City'}
+      - input: this
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 23:30:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'T1', business_date: '2026-10-01', _timezone: 'America/Mexico_City', _deleted: false}
+
+  - name: pos_a_lines_incremental_nothing_new_and_nothing_changed_recomputes_nothing
+    model: stg_pos_a_lines
+    description: 'Messages older than the watermark, known stores with the same timezone: the delta is empty'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_a_parsed')
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 08:00:00'}
+          - {ticket_id: 'T2', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 07:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+      - input: this
+        rows:
+          - {ticket_id: 'T1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 08:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+          - {ticket_id: 'T2', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', business_date: '2026-10-02', source_system: 'pos-a', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows: []
+
+  - name: pos_b_lines_incremental_recomputes_only_the_rows_loaded_since_the_watermark
+    model: stg_pos_b_lines
+    description: 'A later export replaces a row (same ticket and line, new file): only that key is recomputed'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_b_parsed')
+        rows:
+          - {source_file: 'f1.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: false, loaded_at: '2026-10-02 10:00:00'}
+          - {source_file: 'f2.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 4, net_amount: 40, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 12:00:00'}
+          - {source_file: 'f1.csv', row_no: 2, ticket_id: 'B2', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 08:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+      - input: this
+        rows:
+          - {ticket_id: 'B1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 10:00:00', business_date: '2026-10-02', source_system: 'pos-b', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+          - {ticket_id: 'B2', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 10:00:00', business_date: '2026-10-02', source_system: 'pos-b', _loaded_at: '2026-10-02 08:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'B1', line_no: 1, quantity: 4, net_amount_local: 40, _deleted: false}
+
+  - name: pos_b_lines_incremental_deletes_a_line_whose_latest_row_has_quantity_zero
+    model: stg_pos_b_lines
+    description: 'Same tombstone rule as pos-a'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_b_parsed')
+        rows:
+          - {source_file: 'f1.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: false, loaded_at: '2026-10-02 10:00:00'}
+          - {source_file: 'f2.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 0, net_amount: 0, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 12:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+      - input: this
+        rows:
+          - {ticket_id: 'B1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 10:00:00', business_date: '2026-10-02', source_system: 'pos-b', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'B1', line_no: 1, _deleted: true}
+
+  - name: pos_b_lines_incremental_a_store_that_becomes_known_brings_its_old_rows
+    model: stg_pos_b_lines
+    description: 'Same late-store rule as pos-a'
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        incremental_lookback_hours: 1
+    given:
+      - input: ref('stg_pos_b_parsed')
+        rows:
+          - {source_file: 'f1.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 10:00:00'}
+          - {source_file: 'f1.csv', row_no: 3, ticket_id: 'M1', line_no: 1, store_code: 'MX-MEX-002', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-01 20:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-01 01:00:00'}
+      - input: ref('stg_store_snapshots')
+        rows:
+          - {snapshot_date: '2026-10-01', store_code: 'ES-BCN-001', timezone: 'Europe/Madrid'}
+          - {snapshot_date: '2026-10-01', store_code: 'MX-MEX-002', timezone: 'America/Mexico_City'}
+      - input: this
+        rows:
+          - {ticket_id: 'B1', line_no: 1, line_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', quantity: 1, net_amount_local: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 10:00:00', business_date: '2026-10-02', source_system: 'pos-b', _loaded_at: '2026-10-02 10:00:00', _timezone: 'Europe/Madrid', _deleted: false}
+    expect:
+      rows:
+        - {ticket_id: 'M1', line_no: 1, business_date: '2026-10-01', _timezone: 'America/Mexico_City', _deleted: false}
+

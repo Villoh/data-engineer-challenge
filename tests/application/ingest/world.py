@@ -109,8 +109,10 @@ class RecordingTransformer(Transformer):
     def __init__(self, trace) -> None:
         self.trace = trace
         self.fail: Exception | None = None
+        self.builds = 0
 
     def build(self) -> None:
+        self.builds += 1
         self.trace.append(("build", ()))
         if self.fail:
             raise self.fail

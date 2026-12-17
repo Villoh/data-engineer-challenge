@@ -9,9 +9,9 @@ import pytest
 
 from retail.config import ConfigError
 from retail.entrypoints.cli import build_parser
-from retail.entrypoints.pipeline import Wiring, run
+from retail.entrypoints.pipeline import Wiring, _wiring_from_env, run
 from retail.ports.source import SourceUnavailableError
-from tests.application.ingest.world import Boom, World, d
+from tests.application.ingest.world import Boom, RecordingTransformer, World, d
 
 
 @pytest.fixture
@@ -156,3 +156,41 @@ def test_missing_configuration_exits_with_the_usage_code(world):
         raise ConfigError("Missing required environment variable SNOWFLAKE_ACCOUNT")
 
     assert run(parse("deploy"), wiring=wiring(world, warehouse=missing)) == 2
+
+
+# --- deploy always rebuilds; the other commands follow DBT_FULL_REFRESH ---
+
+
+@pytest.fixture
+def no_dbt_env(monkeypatch):
+    for name in ("DBT_FULL_REFRESH", "DBT_LOOKBACK_HOURS"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_deploy_rebuilds_everything_whatever_the_environment_says(no_dbt_env):
+    wiring = _wiring_from_env()
+    assert wiring.deploy_transformer is not None
+    assert wiring.deploy_transformer().full_refresh is True
+
+
+def test_run_day_and_backfill_are_incremental_by_default(no_dbt_env):
+    assert _wiring_from_env().transformer().full_refresh is False
+
+
+def test_the_environment_can_force_a_full_rebuild_of_run_day(no_dbt_env, monkeypatch):
+    monkeypatch.setenv("DBT_FULL_REFRESH", "1")
+    assert _wiring_from_env().transformer().full_refresh is True
+
+
+def test_the_lookback_reaches_the_transformer(no_dbt_env, monkeypatch):
+    monkeypatch.setenv("DBT_LOOKBACK_HOURS", "12")
+    assert _wiring_from_env().transformer()._lookback_hours == 12
+
+
+def test_deploy_uses_the_full_transformer_and_run_day_the_other(world):
+    full = RecordingTransformer(world.trace)
+    run(parse("deploy"), wiring=wiring(world, deploy_transformer=lambda: full))
+    assert full.builds == 1 and world.transformer.builds == 0
+
+    run(parse("run-day", "--date", "2026-10-06"), wiring=wiring(world, deploy_transformer=not_needed))
+    assert world.transformer.builds == 1
