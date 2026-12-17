@@ -8,6 +8,7 @@ with messages as (
         kafka_topic,
         kafka_partition,
         kafka_offset,
+        _loaded_at as loaded_at,
         try_parse_json(raw_value) as ticket
     from {{ source('bronze', 'pos_a_messages') }}
 
@@ -20,6 +21,7 @@ flattened as (
         messages.kafka_topic,
         messages.kafka_partition,
         messages.kafka_offset,
+        messages.loaded_at,
         messages.ticket,
         line.index as line_idx,
         line.value as line
@@ -34,6 +36,7 @@ typed as (
         kafka_topic,
         kafka_partition,
         kafka_offset,
+        loaded_at,
         line_idx,
         ticket:ticket_id::string as ticket_id,
         try_to_number(ticket:version::string) as version,

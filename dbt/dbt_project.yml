@@ -14,3 +14,7 @@ models:
     gold:
       +schema: gold
       +materialized: table
+
+vars:
+  # Overlap re-read below the bronze watermark by the incremental silver models (hours).
+  incremental_lookback_hours: 6
