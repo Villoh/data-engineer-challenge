@@ -339,3 +339,34 @@ def test_a_failing_reconcile_keeps_its_own_exit_code_rather_than_4(harness):
     with fake_source() as source:
         result = run_allowing_existing(harness, source, "--days", "3", E2E_STUB_FAIL="make reconcile")
     assert result.returncode not in (0, 4)
+
+
+# --- --smoke: a quick plumbing check that accepts having nothing settled ---
+
+
+def test_a_smoke_run_with_nothing_settled_passes_but_says_it_proved_nothing(harness):
+    harness.report.write_text(reconcile_report(PERIOD[0] - timedelta(days=1), 3))
+    with fake_source() as source:
+        result = run_allowing_existing(harness, source, "--smoke", "--days", "3")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "proved nothing" in (result.stdout + result.stderr).lower()
+
+
+def test_smoke_does_not_hide_a_reconcile_that_fails(harness):
+    with fake_source() as source:
+        result = run_allowing_existing(
+            harness, source, "--smoke", "--days", "3", E2E_STUB_FAIL="make reconcile"
+        )
+    assert result.returncode not in (0, 4)
+
+
+def test_smoke_without_days_runs_the_short_default(harness):
+    result = harness.run("--dry-run", "--smoke", E2E_SOURCE_URL=free_url())
+    assert 0 < result.stdout.count("make run-day") < 9
+
+
+def test_smoke_is_not_needed_for_a_run_long_enough_to_settle_days(harness):
+    harness.report.write_text(reconcile_report(PERIOD[0] - timedelta(days=1), 9))
+    with fake_source() as source:
+        assert run_allowing_existing(harness, source, "--days", "9").returncode == 4
