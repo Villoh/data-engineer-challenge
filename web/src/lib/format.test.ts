@@ -1,4 +1,4 @@
-import { formatChange, formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
+import { formatChange, formatLongDate, formatMonth, formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
 
 describe("formatMoney", () => {
   it("shows two decimals and the currency symbol", () => {
@@ -39,5 +39,12 @@ describe("formatChange", () => {
 
   it("shows no sign for no change", () => {
     expect(formatChange(0)).toBe("0%");
+  });
+});
+
+describe("calendar labels", () => {
+  it("spell the whole date, in UTC", () => {
+    expect(formatLongDate("2026-11-11")).toBe("Wednesday, 11 November 2026");
+    expect(formatMonth("2026-11-01")).toBe("November 2026");
   });
 });

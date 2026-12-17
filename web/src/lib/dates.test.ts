@@ -31,6 +31,12 @@ describe("validateRange", () => {
     expect(validateRange({ from: "2026-11-30", to: "2026-11-01" })).toBe("From must not be after To");
   });
 
+  // The date fields accept typing, so a half-typed or impossible date must never reach the API.
+  it("rejects a date that is not a real YYYY-MM-DD", () => {
+    expect(validateRange({ from: "2026-11-3", to: "2026-11-30" })).toBe("Enter dates as YYYY-MM-DD");
+    expect(validateRange({ from: "2026-11-01", to: "2026-02-30" })).toBe("Enter dates as YYYY-MM-DD");
+  });
+
   it("rejects a missing date", () => {
     expect(validateRange({ from: "", to: "2026-11-01" })).toBe("Pick a start and an end date");
   });

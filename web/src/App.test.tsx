@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import App from "./App";
 import { countryKpis, problem, STORES, storeKpis } from "./test/handlers";
 import { server } from "./test/server";
+import { chooseOption, optionsOf } from "./test/choose";
 import { createWrapper } from "./test/wrapper";
 
 // Default fixtures (see test/handlers.ts): last_business_date 2026-11-30, so the default range is
@@ -27,9 +28,7 @@ function recordDailyRequests() {
 }
 
 async function pickStore(user: ReturnType<typeof userEvent.setup>, code: string) {
-  const select = await screen.findByRole("combobox", { name: "Store" });
-  await within(select).findByRole("option", { name: new RegExp(code) });
-  await user.selectOptions(select, code);
+  await chooseOption(user, "Store", new RegExp(code));
 }
 
 describe("freshness", () => {
@@ -59,12 +58,13 @@ describe("freshness", () => {
 
 describe("filters", () => {
   it("defaults to ES and the 28 days ending at the last business date", async () => {
+    const user = userEvent.setup();
     renderApp();
     expect(await screen.findByLabelText("From")).toHaveValue("2026-11-03");
     expect(screen.getByLabelText("To")).toHaveValue("2026-11-30");
-    expect(screen.getByLabelText("Country")).toHaveValue("ES");
-    const options = within(screen.getByLabelText("Country")).getAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(["ES", "FR", "MX", "PT", "GB"]);
+    // The country picker is a custom select (APG select-only combobox): its value is its text.
+    expect(screen.getByRole("combobox", { name: "Country" })).toHaveTextContent("ES");
+    expect(await optionsOf(user, "Country")).toEqual(["ES", "FR", "MX", "PT", "GB"]);
   });
 
   it("refetches with the new range when it is valid", async () => {
@@ -105,11 +105,11 @@ describe("filters", () => {
     await pickStore(user, "ES-MAD-001");
     await screen.findByRole("group", { name: "Sales (EUR)" });
 
-    await user.selectOptions(screen.getByLabelText("Country"), "GB");
+    await chooseOption(user, "Country", "GB");
     await waitFor(() => expect(urls.at(-1)?.searchParams.get("country")).toBe("GB"));
-    expect(screen.getByRole("combobox", { name: "Store" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Store" })).toHaveTextContent("Select a store");
     expect(await screen.findByText("Select a store to see its KPIs")).toBeInTheDocument();
-    expect(await screen.findByRole("option", { name: /GB-LON-001/ })).toBeInTheDocument();
+    expect(await optionsOf(user, "Store")).toEqual(["GB-LON-001"]);
   });
 });
 
@@ -194,7 +194,7 @@ describe("store view", () => {
   it("shows local currency, EUR and the returns rate", async () => {
     const user = userEvent.setup();
     renderApp();
-    await user.selectOptions(await screen.findByLabelText("Country"), "GB");
+    await chooseOption(user, "Country", "GB");
     await pickStore(user, "GB-LON-001");
     const region = await screen.findByRole("region", { name: "Store KPIs" });
     expect(await within(region).findByRole("group", { name: "Sales (local)" })).toHaveTextContent("£2,800.00");
@@ -253,7 +253,7 @@ describe("top products", () => {
     expect(await within(region).findAllByRole("row")).toHaveLength(1 + 10);
     expect(within(region).getByRole("row", { name: /Model 1 / })).toHaveTextContent("CAMISAS");
 
-    await user.selectOptions(within(region).getByRole("combobox", { name: "Limit" }), "5");
+    await chooseOption(user, "Limit", "5", within(region));
     await waitFor(() => expect(within(region).getAllByRole("row")).toHaveLength(1 + 5));
   });
 

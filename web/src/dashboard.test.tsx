@@ -157,9 +157,11 @@ describe("filters", () => {
   });
 
   it("group the stores by region", async () => {
+    const user = userEvent.setup();
     renderApp();
-    const select = await screen.findByRole("combobox", { name: "Store" });
-    const region = await within(select).findByRole("group", { name: "CENTRO" });
+    await user.click(await screen.findByRole("combobox", { name: "Store" }));
+    const listbox = await screen.findByRole("listbox", { name: "Store" });
+    const region = await within(listbox).findByRole("group", { name: "CENTRO" });
     expect(within(region).getByRole("option", { name: "ES-MAD-001" })).toBeInTheDocument();
   });
 });

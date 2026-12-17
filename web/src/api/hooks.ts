@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { api } from "./client";
+import { api, type CountryDailyKpis } from "./client";
 
 type Params<K extends keyof typeof api> = Parameters<(typeof api)[K]>[0];
 
@@ -34,6 +34,25 @@ export const useStoreKpis = ({ storeCode, ...range }: StoreKpisParams) =>
     queryFn: () => api.storeKpis({ storeCode: storeCode!, ...range }),
     enabled: storeCode !== null,
   });
+
+// Days with data for the date picker's visible month. A cached country query whose range covers the month
+// answers it without a request (the panel's range usually does); otherwise it is fetched with the same key
+// shape as useCountryKpis, so later panels reuse it too.
+export function useDaysWithData(country: Params<"countryKpis">["country"], from: string, to: string, enabled: boolean) {
+  const client = useQueryClient();
+  const covering = client
+    .getQueriesData<CountryDailyKpis>({ queryKey: ["countryKpis"] })
+    .map(([, data]) => data)
+    .find((d) => d && d.country === country && d.from <= from && d.to >= to);
+  const params = { country, from, to };
+  const query = useQuery({
+    queryKey: ["countryKpis", params],
+    queryFn: () => api.countryKpis(params),
+    enabled: enabled && !covering,
+  });
+  const days = covering?.days ?? query.data?.days;
+  return days ? new Set(days.filter((d) => d.has_data && d.date >= from && d.date <= to).map((d) => d.date)) : null;
+}
 
 export const useTopProducts = (params: Params<"topProducts">) =>
   useQuery({ queryKey: ["topProducts", params], queryFn: () => api.topProducts(params) });

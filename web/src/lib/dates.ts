@@ -1,4 +1,5 @@
 import type { DateRange } from "../api/client";
+import { isIsoDate } from "./calendar";
 
 export const MAX_RANGE_DAYS = 92;
 const DEFAULT_RANGE_DAYS = 28;
@@ -31,6 +32,7 @@ export const isSettling = ({ to }: DateRange, lastBusinessDate: string) =>
 // Returns the message to show, or null when the range can be sent to the API.
 export function validateRange({ from, to }: DateRange): string | null {
   if (!from || !to) return "Pick a start and an end date";
+  if (!isIsoDate(from) || !isIsoDate(to)) return "Enter dates as YYYY-MM-DD";
   if (from > to) return "From must not be after To";
   if (rangeDays({ from, to }) > MAX_RANGE_DAYS) return `Range cannot exceed ${MAX_RANGE_DAYS} days`;
   return null;

@@ -7,7 +7,8 @@ import { useAnnounceChanges } from "./Announcer";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { Chart } from "./Chart";
 import { BoxIcon, CurrencyIcon, PercentIcon, ReceiptIcon, StoreIcon, TrendIcon } from "./icons";
-import { Chip, Field, KpiCard, Panel, selectClass } from "./Panel";
+import { Chip, KpiCard, Panel } from "./Panel";
+import { Select } from "./Select";
 import { ChartSkeleton, EmptyState, ErrorState, KpiGridSkeleton, QueryBoundary, Skeleton } from "./QueryBoundary";
 
 // Count-up frames are fractional: integers are rounded so a figure never shows decimals mid-count.
@@ -42,20 +43,17 @@ export function StorePanel({ country, range }: { country: Country; range: DateRa
   useAnnounceChanges(kpis, "Store KPIs");
 
   const picker = (
-    <Field label="Store">
-      <select className={`${selectClass} w-full sm:w-64`} value={storeCode} onChange={(e) => setStoreCode(e.target.value)}>
-        <option value="">Select a store</option>
-        {byRegion(stores.data?.stores ?? []).map(([region, list]) => (
-          <optgroup key={region} label={region}>
-            {list.map((s) => (
-              <option key={s.store_code} value={s.store_code}>
-                {s.store_code}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </Field>
+    <Select
+      label="Store"
+      value={storeCode}
+      onChange={setStoreCode}
+      placeholder="Select a store"
+      groups={byRegion(stores.data?.stores ?? []).map(([region, list]) => ({
+        label: region,
+        options: list.map((s) => ({ value: s.store_code, label: s.store_code })),
+      }))}
+      className="w-full sm:w-64"
+    />
   );
 
   return (

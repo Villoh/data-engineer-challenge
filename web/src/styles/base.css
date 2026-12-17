@@ -86,6 +86,19 @@
   animation-timing-function: var(--ease-in-out);
 }
 
+/* Days without data: thin diagonal lines in the control-border colour (3:1 on surface), the same cue
+   as the no-data bands of the charts. Kept in forced colours with system colours. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--color-border-strong) 0 1px, transparent 1px 3px);
+}
+
+@media (forced-colors: active) {
+  .hatch {
+    forced-color-adjust: none;
+    background-image: repeating-linear-gradient(135deg, CanvasText 0 1px, Canvas 1px 3px);
+  }
+}
+
 /* More contrast on request: muted text and hairlines step towards the foreground, the focus ring
    thickens and the translucent toolbar becomes solid. */
 @media (prefers-contrast: more) {

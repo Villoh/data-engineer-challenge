@@ -30,6 +30,7 @@ function Dashboard({ lastBusinessDate }: { lastBusinessDate: string }) {
           if (!validateRange(next)) setRange(next);
         }}
         rangeError={rangeError}
+        lastBusinessDate={lastBusinessDate}
       />
       {/* Wrappers mount once, so the reveal plays on page load and not when a panel remounts. */}
       <div className="reveal [--reveal-index:2]">

@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import App from "./App";
 import { countryKpis, problem } from "./test/handlers";
 import { server } from "./test/server";
+import { chooseOption } from "./test/choose";
 import { createWrapper } from "./test/wrapper";
 
 // jsdom has no layout, so axe reports colour contrast as "incomplete", never as a pass: contrast is
@@ -26,10 +27,30 @@ const states: Record<string, { setup?: () => void; ready: () => Promise<unknown>
       for (const figure of await screen.findAllByRole("figure")) {
         await user.click(within(figure).getByRole("button", { name: "Show table" }));
       }
-      const store = await screen.findByRole("combobox", { name: "Store" });
-      await within(store).findByRole("option", { name: "ES-MAD-001" });
-      await user.selectOptions(store, "ES-MAD-001");
+      await chooseOption(user, "Store", "ES-MAD-001");
       await screen.findByRole("group", { name: "Returns rate" });
+    },
+  },
+  "country listbox open": {
+    ready: async () => {
+      await screen.findByRole("group", { name: "Sales" });
+      await userEvent.setup().click(screen.getByRole("combobox", { name: "Country" }));
+      return screen.findByRole("listbox", { name: "Country" });
+    },
+  },
+  "store listbox open, grouped by region": {
+    ready: async () => {
+      await screen.findByRole("group", { name: "Sales" });
+      await userEvent.setup().click(screen.getByRole("combobox", { name: "Store" }));
+      return within(await screen.findByRole("listbox", { name: "Store" })).findByRole("group", { name: "CENTRO" });
+    },
+  },
+  "date picker open": {
+    ready: async () => {
+      await screen.findByRole("group", { name: "Sales" });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Choose From date" }));
+      // Wait for the month's no-data marks too.
+      return screen.findByRole("gridcell", { name: "Wednesday, 4 November 2026, no data" });
     },
   },
   "loading freshness": {

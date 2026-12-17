@@ -76,6 +76,31 @@ export const ClockIcon = () => (
   </Icon>
 );
 
+export const CheckIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2.4">
+    <path d="m5 12 5 5 9-10" />
+  </Icon>
+);
+
+export const ChevronIcon = ({ direction = "down" }: { direction?: "down" | "left" | "right" }) => (
+  <Icon width="16" height="16" strokeWidth="2">
+    <path d={{ down: "m6 9 6 6 6-6", left: "m15 6-6 6 6 6", right: "m9 6 6 6-6 6" }[direction]} />
+  </Icon>
+);
+
+export const DoubleChevronIcon = ({ direction }: { direction: "left" | "right" }) => (
+  <Icon width="16" height="16" strokeWidth="2">
+    <path d={direction === "left" ? "m11 6-6 6 6 6M19 6l-6 6 6 6" : "m13 6 6 6-6 6M5 6l6 6-6 6"} />
+  </Icon>
+);
+
+export const CalendarIcon = () => (
+  <Icon>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Icon>
+);
+
 // Metric icons for the KPI chips and chart captions.
 export const TrendIcon = () => (
   <Icon width="14" height="14" strokeWidth="2">

@@ -3,7 +3,8 @@ import type { Country, DateRange } from "../api/client";
 import { useTopProducts } from "../api/hooks";
 import { formatInt, formatMoney } from "../lib/format";
 import { useAnnounceChanges } from "./Announcer";
-import { Chip, Field, Panel, ScrollArea, selectClass } from "./Panel";
+import { Chip, Panel, ScrollArea } from "./Panel";
+import { Select } from "./Select";
 import { QueryBoundary, TableSkeleton } from "./QueryBoundary";
 
 const LIMITS = [5, 10, 20, 50];
@@ -17,13 +18,13 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
   useAnnounceChanges(query, "Top products");
 
   const picker = (
-    <Field label="Limit">
-      <select className={`${selectClass} w-20`} value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-        {LIMITS.map((l) => (
-          <option key={l}>{l}</option>
-        ))}
-      </select>
-    </Field>
+    <Select
+      label="Limit"
+      value={String(limit)}
+      onChange={(v) => setLimit(Number(v))}
+      options={LIMITS.map((l) => ({ value: String(l), label: String(l) }))}
+      className="w-20"
+    />
   );
 
   return (

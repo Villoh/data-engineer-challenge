@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import App from "./App";
 import { createQueryClient } from "./queryClient";
+import { chooseOption } from "./test/choose";
 import { countryKpis, FRESHNESS, problem } from "./test/handlers";
 import { server } from "./test/server";
 import { createWrapper } from "./test/wrapper";
@@ -51,7 +52,7 @@ describe("announcements", () => {
     const user = userEvent.setup();
     renderApp();
     await screen.findByRole("group", { name: "Sales" });
-    await user.selectOptions(screen.getByLabelText("Country"), "FR");
+    await chooseOption(user, "Country", "FR");
     await waitFor(() => expect(announcer()).toHaveTextContent("Country KPIs updated"));
   });
 
@@ -60,7 +61,7 @@ describe("announcements", () => {
     renderApp();
     await screen.findByRole("group", { name: "Sales" });
     server.use(http.get("*/v1/kpis/daily", () => problem(503, "Service Unavailable", "warehouse unreachable")));
-    await user.selectOptions(screen.getByLabelText("Country"), "FR");
+    await chooseOption(user, "Country", "FR");
     await waitFor(() => expect(announcer()).toHaveTextContent("Country KPIs could not be loaded"));
   });
 
