@@ -5,7 +5,6 @@ description = "Retail sales lakehouse: ingestion, streaming enrichment and servi
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "snowflake-connector-python>=3.12",
-    "cryptography>=42",
     "confluent-kafka==2.6.1",
     "httpx>=0.27",
     "fastapi>=0.115",
@@ -21,6 +20,7 @@ dev = [
     "ruff>=0.8",
     "import-linter>=2.1",
     "jsonschema>=4.23",
+    "cryptography>=42",  # tests generate throwaway keys
     "pyyaml>=6",
 ]
 

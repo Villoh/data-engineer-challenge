@@ -1113,7 +1113,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "confluent-kafka" },
-    { name = "cryptography" },
     { name = "dbt-core" },
     { name = "dbt-snowflake" },
     { name = "fastapi" },
@@ -1125,6 +1124,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "cryptography" },
     { name = "import-linter" },
     { name = "jsonschema" },
     { name = "pytest" },
@@ -1135,7 +1135,6 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "confluent-kafka", specifier = "==2.6.1" },
-    { name = "cryptography", specifier = ">=42" },
     { name = "dbt-core", specifier = ">=1.9,<2" },
     { name = "dbt-snowflake", specifier = ">=1.9,<2" },
     { name = "fastapi", specifier = ">=0.115" },
@@ -1147,6 +1146,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "cryptography", specifier = ">=42" },
     { name = "import-linter", specifier = ">=2.1" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "pytest", specifier = ">=8" },
