@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { prefersReducedMotion } from "./motion";
 
 // The inline script in index.html applies the stored theme before the first paint; it must use the
 // same key and values (document.test.ts runs it against these constants).
@@ -47,7 +48,12 @@ export function applyThemePreference(preference: ThemePreference) {
 export function useThemePreference() {
   const [preference, setPreference] = useState(readThemePreference);
   const choose = useCallback((next: ThemePreference) => {
-    applyThemePreference(next);
+    // Crossfade the whole page where the browser supports view transitions, unless motion is reduced.
+    if (!prefersReducedMotion() && typeof document.startViewTransition === "function") {
+      document.startViewTransition(() => applyThemePreference(next));
+    } else {
+      applyThemePreference(next);
+    }
     setPreference(next);
   }, []);
   return [preference, choose] as const;

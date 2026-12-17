@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { formatCompact, formatShortDate } from "../lib/format";
 import { peak } from "../lib/series";
+import { useReducedMotion } from "../motion";
 import { buttonClass, ScrollArea, SeriesMark, type Series } from "./Panel";
 
 export interface TrendChartProps {
@@ -29,8 +30,6 @@ const COLOUR: Record<Series, string> = { primary: "var(--color-accent)", seconda
 const axis = { tick: { fill: "var(--color-muted)", fontSize: 12 }, tickLine: false, axisLine: false } as const;
 const margin = { left: 0, right: 12, top: 24, bottom: 0 };
 
-// matchMedia is missing in jsdom, hence the optional call.
-const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 // A bar owns its whole slot, but an area chart plots points: its empty stretch runs from the
 // previous point to the next one, so the band is stretched to those neighbours.
@@ -60,6 +59,9 @@ export default function TrendChart({ title, data, noData, format, kind, series }
   const [showTable, setShowTable] = useState(false);
   const colour = COLOUR[series];
   const top = peak(data);
+  const reducedMotion = useReducedMotion();
+  // Series draw in on first paint and morph between values on data or filter changes.
+  const motion = { isAnimationActive: !reducedMotion, animationDuration: 600, animationEasing: "ease-out" as const };
 
   const common = (
     <>
@@ -151,7 +153,7 @@ export default function TrendChart({ title, data, noData, format, kind, series }
                 fill={`url(#${fillId})`}
                 dot={{ r: 1.5, fill: colour, strokeWidth: 0 }}
                 activeDot={{ r: 5, fill: colour, stroke: "var(--color-surface)", strokeWidth: 2 }}
-                isAnimationActive={animate}
+                {...motion}
               />
             </AreaChart>
           ) : (
@@ -163,7 +165,7 @@ export default function TrendChart({ title, data, noData, format, kind, series }
                 fill={colour}
                 radius={[3, 3, 0, 0]}
                 minPointSize={(value) => (value === 0 ? 2 : 0)}
-                isAnimationActive={animate}
+                {...motion}
               />
             </BarChart>
           )}

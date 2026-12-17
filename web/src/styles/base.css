@@ -33,6 +33,59 @@
   }
 }
 
+/* Motion. Every animation here is transform or opacity (no layout), plays once, and is switched off
+   by the reduced-motion rule at the end of the file. */
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.reveal {
+  /* Page load: blocks rise in one after the other (--reveal-index set per block). */
+  animation: reveal var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--reveal-index, 0) * 70ms);
+}
+
+.fade-in {
+  /* Data replacing a skeleton. */
+  animation: fade-in var(--duration-base) var(--ease-out) backwards;
+}
+
+.skeleton {
+  /* The only loop: it lives while data is loading and stops with it. A slow sweep, not a flash. */
+  background-image: linear-gradient(
+    90deg,
+    transparent 30%,
+    light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.06)) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  animation: shimmer 1.6s linear infinite;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  /* Theme switch: the whole page crossfades. */
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-in-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

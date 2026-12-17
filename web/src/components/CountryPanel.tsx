@@ -5,6 +5,7 @@ import { isSettling, previousRange, rangeDays } from "../lib/dates";
 import { formatInt, formatMoney } from "../lib/format";
 import { change } from "../lib/series";
 import { useAnnounceChanges } from "./Announcer";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { Chart } from "./Chart";
 import { DailyTable } from "./DailyTable";
 import { Delta } from "./Delta";
@@ -15,6 +16,10 @@ type Totals = CountryDailyKpis["totals"];
 
 // Sales leads (full row, two columns on wide screens); on two columns the last card spans the row
 // so no card is left alone.
+// Count-up frames are fractional: integers are rounded so a figure never shows decimals mid-count.
+const eur = (v: number) => formatMoney(v, "EUR");
+const int = (v: number) => formatInt(Math.round(v));
+
 const KPI_GRID =
   "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-3 lg:[&>:first-child]:col-span-2 [&>:last-child]:col-span-2 sm:[&>:last-child]:col-span-1";
 const CHART_GRID = "grid gap-6 lg:grid-cols-2";
@@ -75,7 +80,7 @@ export function CountryPanel({ country, range, lastBusinessDate }: Props) {
               <div className={KPI_GRID}>
                 <KpiCard
                   label="Sales"
-                  value={formatMoney(totals.sales_net_eur, "EUR")}
+                  value={<AnimatedNumber value={totals.sales_net_eur} format={eur} />}
                   hint="Net, EUR"
                   series="primary"
                   featured
@@ -83,15 +88,15 @@ export function CountryPanel({ country, range, lastBusinessDate }: Props) {
                 />
                 <KpiCard
                   label="Returns"
-                  value={formatMoney(totals.returns_net_eur, "EUR")}
+                  value={<AnimatedNumber value={totals.returns_net_eur} format={eur} />}
                   hint="Net, EUR"
                   series="secondary"
                   delta={delta((t) => t.returns_net_eur, totals, false)}
                 />
-                <KpiCard label="Tickets" value={formatInt(totals.tickets)} delta={delta((t) => t.tickets, totals)} />
+                <KpiCard label="Tickets" value={<AnimatedNumber value={totals.tickets} format={int} />} delta={delta((t) => t.tickets, totals)} />
                 <KpiCard
                   label="Units"
-                  value={formatInt(totals.sales_units)}
+                  value={<AnimatedNumber value={totals.sales_units} format={int} />}
                   hint="Sold"
                   delta={delta((t) => t.sales_units, totals)}
                 />

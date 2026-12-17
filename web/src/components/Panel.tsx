@@ -59,7 +59,7 @@ export function Chip({ children, tone = "neutral" }: { children: ReactNode; tone
 
 interface KpiCardProps {
   label: string;
-  value: string;
+  value: ReactNode;
   hint?: string;
   series?: Series;
   // The headline figure: larger, with an accent rule.

@@ -4,10 +4,15 @@ import { useStoreKpis, useStores } from "../api/hooks";
 import type { StoreSummary } from "../api/stores";
 import { formatInt, formatMoney, formatRate } from "../lib/format";
 import { useAnnounceChanges } from "./Announcer";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { Chart } from "./Chart";
 import { StoreIcon } from "./icons";
 import { Chip, Field, KpiCard, Panel, selectClass } from "./Panel";
 import { ChartSkeleton, EmptyState, ErrorState, KpiGridSkeleton, QueryBoundary, Skeleton } from "./QueryBoundary";
+
+// Count-up frames are fractional: integers are rounded so a figure never shows decimals mid-count.
+const eur = (v: number) => formatMoney(v, "EUR");
+const int = (v: number) => formatInt(Math.round(v));
 
 const KPI_GRID =
   "grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1";
@@ -76,16 +81,22 @@ export function StorePanel({ country, range }: { country: Country; range: DateRa
               <div className={KPI_GRID}>
                 <KpiCard
                   label="Sales (local)"
-                  value={formatMoney(totals.sales_net_local, currency)}
+                  value={<AnimatedNumber value={totals.sales_net_local} format={(v) => formatMoney(v, currency)} />}
                   hint={currency}
                   series="primary"
                 />
-                <KpiCard label="Sales (EUR)" value={formatMoney(totals.sales_net_eur, "EUR")} hint="Converted" />
-                <KpiCard label="Tickets" value={formatInt(totals.tickets)} />
-                <KpiCard label="Units" value={formatInt(totals.sales_units)} hint="Sold" />
+                <KpiCard label="Sales (EUR)" value={<AnimatedNumber value={totals.sales_net_eur} format={eur} />} hint="Converted" />
+                <KpiCard label="Tickets" value={<AnimatedNumber value={totals.tickets} format={int} />} />
+                <KpiCard label="Units" value={<AnimatedNumber value={totals.sales_units} format={int} />} hint="Sold" />
                 <KpiCard
                   label="Returns rate"
-                  value={formatRate(totals.returns_rate)}
+                  value={
+                    totals.returns_rate === null ? (
+                      formatRate(null)
+                    ) : (
+                      <AnimatedNumber value={totals.returns_rate} format={formatRate} />
+                    )
+                  }
                   hint={`${formatInt(totals.returns_units)} units returned`}
                 />
               </div>

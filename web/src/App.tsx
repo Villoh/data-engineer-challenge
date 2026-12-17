@@ -31,9 +31,16 @@ function Dashboard({ lastBusinessDate }: { lastBusinessDate: string }) {
         }}
         rangeError={rangeError}
       />
-      <CountryPanel country={country} range={range} lastBusinessDate={lastBusinessDate} />
-      <StorePanel key={country} country={country} range={range} />
-      <TopProductsPanel country={country} range={range} />
+      {/* Wrappers mount once, so the reveal plays on page load and not when a panel remounts. */}
+      <div className="reveal [--reveal-index:2]">
+        <CountryPanel country={country} range={range} lastBusinessDate={lastBusinessDate} />
+      </div>
+      <div className="reveal [--reveal-index:3]">
+        <StorePanel key={country} country={country} range={range} />
+      </div>
+      <div className="reveal [--reveal-index:4]">
+        <TopProductsPanel country={country} range={range} />
+      </div>
     </div>
   );
 }
@@ -56,7 +63,7 @@ export default function App() {
         Skip to content
       </a>
       <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10 lg:px-8">
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <header className="reveal flex flex-wrap items-center gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-center gap-4">
             <LogoMark />
             <div className="min-w-0">

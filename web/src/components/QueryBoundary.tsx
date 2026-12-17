@@ -123,5 +123,5 @@ export function QueryBoundary<T>({ query, loadingLabel, skeleton, isEmpty, empty
     return <ErrorState error={query.error} onRetry={retry} />;
   }
   if (isEmpty?.(query.data)) return <EmptyState message={emptyMessage} />;
-  return children(query.data);
+  return <div className="fade-in">{children(query.data)}</div>;
 }

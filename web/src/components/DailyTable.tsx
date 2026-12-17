@@ -77,7 +77,7 @@ export function DailyTable({ days }: { days: CountryDay[] }) {
           className={buttonClass.secondary}
         >
           {expanded ? "Show fewer days" : `Show all ${days.length} days`}
-          <svg aria-hidden viewBox="0 0 12 12" width="12" height="12" className={expanded ? "rotate-180" : ""}>
+          <svg aria-hidden viewBox="0 0 12 12" width="12" height="12" className={`transition-transform duration-(--duration-base) ease-out ${expanded ? "rotate-180" : ""}`}>
             <path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
         </button>

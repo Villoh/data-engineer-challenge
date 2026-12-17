@@ -17,7 +17,7 @@ export function Filters({ country, onCountry, range, onRange, rangeError }: Prop
     <div
       role="group"
       aria-label="Filters"
-      className="top-3 z-20 rounded-xl border border-line bg-surface/92 p-3 shadow-raised backdrop-blur-md sm:px-4 sm:[@media(min-height:40rem)]:sticky"
+      className="reveal top-3 z-20 rounded-xl [--reveal-index:1] border border-line bg-surface/92 p-3 shadow-raised backdrop-blur-md sm:px-4 sm:[@media(min-height:40rem)]:sticky"
     >
       <div className="flex flex-wrap items-end gap-x-3 gap-y-3">
         <Field label="Country">
