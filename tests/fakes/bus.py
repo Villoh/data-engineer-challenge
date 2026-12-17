@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from retail.ports.events import EventPublisher, EventStream, Message, PublishError
 
@@ -54,8 +54,11 @@ class InMemoryConsumer(EventStream):
             out.extend(take)
         return out
 
-    def commit(self) -> None:
-        for topic, pos in self._pos.items():
+    def commit(self, keep: Iterable[Message] = ()) -> None:
+        floor = dict(self._pos)
+        for message in keep:
+            floor[message.topic] = min(floor[message.topic], message.offset)
+        for topic, pos in floor.items():
             self._bus._committed[(self._group, topic)] = pos
 
     def caught_up(self) -> bool:

@@ -37,8 +37,8 @@ class WatchedStream:
             self._stop.set()  # like a SIGTERM arriving in the middle of a cycle
         return messages
 
-    def commit(self):
-        self._inner.commit()
+    def commit(self, keep=()):
+        self._inner.commit(keep)
 
     def caught_up(self):
         return self._inner.caught_up()

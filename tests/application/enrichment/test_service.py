@@ -12,7 +12,7 @@ from retail.application.enrichment.service import EnrichmentService
 from retail.domain.models import RejectReason
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
-from retail.ports.events import PublishError
+from retail.ports.events import EventStream, PublishError
 from tests.application.enrichment.support import (
     CATALOG,
     CATALOG_GROUP,
@@ -219,6 +219,62 @@ def test_nothing_is_committed_when_the_flush_fails(bus):
     assert pending(bus) == 1
 
 
+def test_a_restart_replays_only_from_the_oldest_line_that_may_still_change(bus):
+    # Committing nothing while any line was unsettled made every restart replay the whole topic.
+    time, source = FakeTime(), SpySource(as_of=date(2026, 10, 9))
+    service = started(bus, source, time)
+    publish_ticket(bus, ticket_message("sale_float"))  # sold on 10-07: settled
+    publish_ticket(bus, ticket_with(ticket_id="RECENT-1", ts="2026-10-08T12:00:00Z"))  # its day may change
+    publish_ticket(bus, ticket_with(ticket_id="AFTER-1"))  # settled, read after the recent one
+
+    service.step()
+
+    assert len(published(bus)) == 3
+    assert pending(bus) == 2  # a restart reads again from the recent line on, nothing before it
+
+    source.as_of = date(2026, 10, 10)
+    time.advance(5)
+    service.step()
+
+    assert pending(bus) == 0  # it settled: the commit moves on
+
+
+class CountingPolls(EventStream):
+    def __init__(self, inner: EventStream) -> None:
+        self._inner, self.polls = inner, 0
+
+    def poll(self, max_messages=500, timeout_s=1.0):
+        self.polls += 1
+        return self._inner.poll(max_messages, timeout_s)
+
+    def commit(self, keep=()):
+        self._inner.commit(keep)
+
+    def caught_up(self):
+        return self._inner.caught_up()
+
+    def close(self):
+        self._inner.close()
+
+
+def test_an_idle_stream_still_polls_every_consumer_on_every_cycle(bus):
+    # librdkafka evicts a consumer that is not polled within max.poll.interval.ms (5 min by default) and
+    # fails its next poll; the clock of the source can stay still for longer than that.
+    tickets = CountingPolls(bus.consumer([TICKETS], GROUP))
+    catalog = CountingPolls(bus.consumer([CATALOG], CATALOG_GROUP))
+    service = EnrichmentService(
+        tickets=tickets, catalog=catalog, publisher=bus, reference=ReferenceFeed(SpySource(), now=FakeTime())
+    )
+    service.start()
+    tickets.polls = catalog.polls = 0
+
+    for _ in range(3):
+        service.step()
+
+    assert tickets.polls >= 3
+    assert catalog.polls >= 3
+
+
 def test_a_restart_before_the_commit_republishes_the_same_keys_with_the_same_values(bus):
     publish_ticket(bus, ticket_message("sale_float"))
     crashed = started(bus)
@@ -334,8 +390,8 @@ class IdleWait:
             self._time.advance(timeout_s)
         return messages
 
-    def commit(self):
-        self._inner.commit()
+    def commit(self, keep=()):
+        self._inner.commit(keep)
 
     def caught_up(self):
         return self._inner.caught_up()

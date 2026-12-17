@@ -16,19 +16,26 @@ from pathlib import Path
 
 import jsonschema
 import pytest
+from confluent_kafka import Consumer
 from confluent_kafka.admin import AdminClient, NewTopic
 
+from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.rejected import encode_rejected
+from retail.application.enrichment.service import EnrichmentService
 from retail.config import KafkaSettings
 from retail.domain.models import Rejection, RejectReason
 from retail.infrastructure.kafka import (
+    KafkaEventStream,
     check_broker,
+    consumer_config,
     ensure_topic,
     kafka_publisher,
     kafka_rejection_sink,
     kafka_stream,
 )
 from retail.ports.events import EventStream, Message
+from tests.application.enrichment.support import FakeTime, SpySource
+from tests.unit.fixtures import catalog_messages, ticket_message
 
 pytestmark = pytest.mark.kafka
 
@@ -138,6 +145,57 @@ def test_messages_that_were_not_committed_are_delivered_again(settings: KafkaSet
     second.close()
 
     assert _values(replayed) == _values(seen)
+
+
+# --- a stream that idles between clock moves ---
+
+
+def test_an_idle_stream_outlives_the_max_poll_interval_of_every_consumer(settings: KafkaSettings):
+    # librdkafka evicts a consumer that is not polled within max.poll.interval.ms and fails its next poll.
+    # The source clock can stay still for longer than the default 5 min: lowered here to keep it short.
+    suffix = uuid.uuid4().hex[:8]
+    tickets, catalog, enriched = (f"it.{name}.{suffix}" for name in ("tickets", "catalog", "enriched"))
+    admin = AdminClient({"bootstrap.servers": settings.bootstrap_servers})
+    created = admin.create_topics([NewTopic(t, num_partitions=1) for t in (tickets, catalog, enriched)])
+    for future in created.values():
+        future.result(timeout=30)
+    publisher = kafka_publisher(settings)
+    raws = catalog_messages()
+    for raw in raws:
+        publisher.publish(catalog, json.loads(raw)["sku"], raw.encode())
+    publisher.flush()
+
+    def short_lived(topic: str, group: str) -> KafkaEventStream:
+        config = {
+            **consumer_config(settings, group),
+            "session.timeout.ms": 6000,
+            "max.poll.interval.ms": 7000,
+        }
+        return KafkaEventStream(Consumer(config), [topic])
+
+    service = EnrichmentService(
+        tickets=short_lived(tickets, "idle"),
+        catalog=short_lived(catalog, "idle-catalog"),
+        publisher=publisher,
+        reference=ReferenceFeed(SpySource(), now=FakeTime()),
+        topic=enriched,
+    )
+    try:
+        service.start()
+        idle_until = time.monotonic() + 10
+        while time.monotonic() < idle_until:
+            service.step()
+
+        publisher.publish(catalog, json.loads(raws[0])["sku"], raws[0].encode())  # the clock moved
+        publisher.publish(tickets, "store", ticket_message("sale_float").encode())
+        publisher.flush()
+        deadline = time.monotonic() + 30
+        while service.published == 0 and time.monotonic() < deadline:
+            service.step()
+    finally:
+        service.close()
+
+    assert service.published == 1
 
 
 # --- the rejected topic ---

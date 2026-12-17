@@ -163,6 +163,27 @@ def test_caught_up_compares_the_position_with_the_high_watermark_of_every_partit
     assert s.caught_up()
 
 
+def test_commit_stops_at_the_first_message_still_needed_in_each_partition():
+    consumer = FakeConsumer(
+        batch=[
+            FakeKafkaMessage("t", 0, 4),
+            FakeKafkaMessage("t", 0, 5),
+            FakeKafkaMessage("t", 0, 6),
+            FakeKafkaMessage("t", 1, 9),
+        ]
+    )
+    s = stream(consumer)
+    polled = s.poll()
+
+    s.commit(keep=[polled[2], polled[1]])  # two lines of partition 0 may still change
+    s.commit()  # they settled; partition 1 has nothing new to commit
+
+    assert [sorted(offsets) for offsets, _ in consumer.commits] == [
+        [("t", 0, 5), ("t", 1, 10)],
+        [("t", 0, 7)],
+    ]
+
+
 def test_consumer_config_prefixes_the_group_and_commits_manually_from_the_earliest_offset():
     config = consumer_config(SETTINGS, "enrichment")
     assert config["bootstrap.servers"] == "broker:9092"
