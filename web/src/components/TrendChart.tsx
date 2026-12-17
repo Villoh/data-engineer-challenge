@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -24,6 +24,8 @@ export interface TrendChartProps {
   format: (value: number) => string;
   kind: "area" | "bar";
   series: Series;
+  // Called once the chart has committed, so the next chart can take its turn.
+  onMounted?: () => void;
 }
 
 const COLOUR: Record<Series, string> = { primary: "var(--color-accent)", secondary: "var(--color-series-2)" };
@@ -51,7 +53,7 @@ function HatchSwatch({ id }: { id: string }) {
 // Dots keep a day with data visible when both of its neighbours are gaps; a real zero is drawn
 // as a thin stub so it does not read as a missing day.
 // Default export so Chart.tsx can lazy-load it: recharts stays out of the first bundle.
-export default function TrendChart({ title, data, noData, format, kind, series }: TrendChartProps) {
+export default function TrendChart({ title, data, noData, format, kind, series, onMounted }: TrendChartProps) {
   const id = useId();
   const [titleId, hatchId, fillId, peakId, gapsId, tableId] = ["title", "hatch", "fill", "peak", "gaps", "table"].map(
     (part) => `${id}${part}`,
@@ -60,6 +62,7 @@ export default function TrendChart({ title, data, noData, format, kind, series }
   const colour = COLOUR[series];
   const top = peak(data);
   const reducedMotion = useReducedMotion();
+  useEffect(() => onMounted?.(), [onMounted]);
   // Series draw in on first paint and morph between values on data or filter changes.
   const motion = { isAnimationActive: !reducedMotion, animationDuration: 600, animationEasing: "ease-out" as const };
 
