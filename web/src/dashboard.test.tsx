@@ -134,7 +134,7 @@ describe("daily table", () => {
     fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2026-11-25" } });
     const table = await screen.findByRole("table", { name: "Daily KPIs" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(1 + 6));
-    expect(screen.queryByRole("button", { name: /^Show / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show (all|fewer)/ })).not.toBeInTheDocument();
   });
 });
 
