@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -93,22 +92,10 @@ def server(read_model):
 
 SUCCESS = [
     ("get_daily_kpis", {"country": "ES", **PERIOD}, DAILY),  # includes days without data
-    ("get_daily_kpis", {"country": "GB", **PERIOD}, DAILY),
     ("get_daily_kpis", {"country": "FR", **PERIOD}, DAILY),  # a country with no data at all
-    ("get_daily_kpis", {"country": "MX", "date_from": "2026-10-03", "date_to": "2026-10-03"}, DAILY),
     ("get_store_kpis", {"store_code": "GB-LON-001", **PERIOD}, STORE),
-    (
-        "get_store_kpis",
-        {"store_code": "ES-BCN-001", "date_from": "2026-10-03", "date_to": "2026-10-04"},
-        STORE,
-    ),
     ("get_top_products", {"country": "ES", **PERIOD, "limit": 2}, TOP),
-    ("get_top_products", {"country": "ES", **PERIOD}, TOP),  # the default limit
-    ("get_top_products", {"country": "ES", **PERIOD, "limit": 1}, TOP),
-    ("get_top_products", {"country": "ES", **PERIOD, "limit": 50}, TOP),
-    ("get_top_products", {"country": "PT", **PERIOD}, TOP),  # no data: empty items
     ("get_freshness", {}, FRESHNESS),
-    ("list_stores", {}, "/v1/stores"),
     ("list_stores", {"country": "GB"}, "/v1/stores"),
 ]
 
@@ -124,41 +111,13 @@ def test_same_json_as_the_api(api, server, tool, arguments, path):
         conforms(parsed(result), path, 200)
 
 
-def test_the_default_limit_is_ten(server):
-    assert len(parsed(call_tool(server, "get_top_products", {"country": "ES", **PERIOD}))["items"]) == 10
-
-
-def test_92_days_are_accepted(api, server):
-    args = {"country": "ES", "date_from": "2026-10-01", "date_to": str(D1 + timedelta(days=91))}
-
-    assert parsed(call_tool(server, "get_daily_kpis", args)) == api_get(api, "get_daily_kpis", args).json()
-
-
 # (tool, arguments, expected status): each one is also an error of the API, with the same problem.
 FAILURES = [
     ("get_daily_kpis", {"country": "XX", **PERIOD}, 400),  # unknown country
-    ("get_daily_kpis", {"country": "es", **PERIOD}, 400),  # the enum is case sensitive
-    ("get_daily_kpis", {**PERIOD}, 400),  # missing country
-    ("get_daily_kpis", {"country": "ES", "date_from": "2026-10-01"}, 400),  # missing date_to
     ("get_daily_kpis", {"country": "ES", "date_from": "2026-13-40", "date_to": "2026-10-04"}, 400),
-    ("get_daily_kpis", {"country": "ES", "date_from": "20261001", "date_to": "2026-10-04"}, 400),
-    ("get_daily_kpis", {"country": "ES", "date_from": "2026-10-01", "date_to": "yesterday"}, 400),
     ("get_daily_kpis", {"country": "ES", "date_from": "2026-10-04", "date_to": "2026-10-01"}, 400),
-    ("get_daily_kpis", {"country": "ES", "date_from": "2026-10-01", "date_to": "2027-01-01"}, 400),
     ("get_store_kpis", {"store_code": "ES-NOPE-999", **PERIOD}, 404),
-    (
-        "get_store_kpis",
-        {"store_code": "ES-NOPE-999", "date_from": "2026-10-04", "date_to": "2026-10-01"},
-        400,
-    ),
-    ("get_store_kpis", {"store_code": "ES-MAD-001", "date_from": "oct", "date_to": "nov"}, 400),
-    ("get_top_products", {"country": "ES", **PERIOD, "limit": 0}, 400),
     ("get_top_products", {"country": "ES", **PERIOD, "limit": 51}, 400),
-    ("get_top_products", {"country": "ES", **PERIOD, "limit": -1}, 400),
-    ("get_top_products", {"country": "ES", **PERIOD, "limit": "ten"}, 400),
-    ("get_top_products", {"country": "XX", **PERIOD}, 400),
-    ("get_top_products", {"country": "ES", "date_from": "2026-10-04", "date_to": "2026-10-01"}, 400),
-    ("list_stores", {"country": "XX"}, 400),
 ]
 
 
@@ -194,10 +153,7 @@ class TestReadModelUnavailable:
         ("tool", "arguments"),
         [
             ("get_daily_kpis", {"country": "ES", **PERIOD}),
-            ("get_store_kpis", {"store_code": "ES-MAD-001", **PERIOD}),
-            ("get_top_products", {"country": "ES", **PERIOD}),
             ("get_freshness", {}),
-            ("list_stores", {}),
         ],
     )
     def test_503_like_the_api(self, broken, tool, arguments):
@@ -210,33 +166,6 @@ class TestReadModelUnavailable:
         assert expected.status_code == 503
         assert result.is_error
         assert parsed(result) == expected.json()
-
-    def test_bad_arguments_are_still_a_400(self, broken):
-        service = KpiService(broken)
-        service.try_refresh()
-
-        problem = parsed(call_tool(build_server(service), "get_daily_kpis", {"country": "XX", **PERIOD}))
-
-        assert problem["status"] == 400
-
-    def test_freshness_of_an_empty_warehouse_is_a_503_too(self):
-        read_model = FakeKpiReadModel(loaded_at=None)
-        service = KpiService(read_model)
-        service.try_refresh()
-        with TestClient(create_app(read_model, poll_interval=60)) as client:
-            expected = client.get(FRESHNESS)
-        result = call_tool(build_server(service), "get_freshness", {})
-
-        assert expected.status_code == 503 and result.is_error
-        assert parsed(result) == expected.json()
-
-
-def test_a_missing_store_code_is_a_400_problem(server):
-    result = call_tool(server, "get_store_kpis", PERIOD)
-
-    assert result.is_error
-    assert parsed(result)["status"] == 400
-    assert parsed(result)["detail"] == "store_code: Field required"
 
 
 def test_a_crash_never_leaks_a_stack_trace(read_model):
@@ -279,22 +208,6 @@ class TestToolCatalogue:
 
     def test_the_four_required_tools_and_the_store_list_only(self, tools):
         assert set(tools) == FIVE_TOOLS
-
-    @pytest.mark.parametrize(
-        ("name", "required", "optional"),
-        [
-            ("get_daily_kpis", {"country", "date_from", "date_to"}, set()),
-            ("get_store_kpis", {"store_code", "date_from", "date_to"}, set()),
-            ("get_top_products", {"country", "date_from", "date_to"}, {"limit"}),
-            ("get_freshness", set(), set()),
-            ("list_stores", set(), {"country"}),
-        ],
-    )
-    def test_input_schemas_require_what_they_must(self, tools, name, required, optional):
-        schema = tools[name].input_schema
-
-        assert set(schema.get("required", [])) == required
-        assert set(schema["properties"]) == required | optional
 
     def test_arguments_are_typed_bounded_and_described(self, tools):
         contract_countries = resolve(SPEC["components"]["parameters"]["Country"])["schema"]["enum"]

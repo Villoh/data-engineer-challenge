@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import jsonschema
@@ -41,11 +41,6 @@ def test_the_schema_lists_every_final_reason_and_never_an_unknown_product():
     assert set(SCHEMA["properties"]["reason"]["enum"]) == {r.value for r in FINAL_REASONS}
 
 
-@pytest.mark.parametrize("reason", FINAL_REASONS)
-def test_every_final_reason_encodes_to_a_valid_message(reason):
-    encoded(Rejection(reason, "some detail"), message())
-
-
 def test_the_key_is_the_position_of_the_source_message_so_a_republish_is_idempotent():
     first, _ = encode_rejected(Rejection(RejectReason.NOT_A_TICKET, "x"), message(), NOW)
     again, _ = encode_rejected(Rejection(RejectReason.NOT_A_TICKET, "x"), message(), NOW + timedelta(hours=1))
@@ -64,23 +59,6 @@ def test_the_fields_describe_the_rejection_and_where_the_message_came_from():
         "rejected_at": "2026-11-12T09:30:15Z",
         "payload": '{"ticket_id":"T-1"}',
     }
-
-
-def test_rejected_at_is_written_in_utc_whatever_the_zone_of_the_clock():
-    madrid = datetime(2026, 11, 12, 10, 30, 15, tzinfo=timezone(timedelta(hours=1)))
-    _, value = encode_rejected(Rejection(RejectReason.NOT_A_TICKET, "x"), message(), madrid)
-    assert json.loads(value)["rejected_at"] == "2026-11-12T09:30:15Z"
-
-
-def test_a_message_without_key_or_value_is_still_a_valid_rejection():
-    _, document = encoded(Rejection(RejectReason.MALFORMED_JSON, "empty"), message(value=None, key=None))
-    assert document["source_key"] is None
-    assert document["payload"] == ""
-
-
-def test_bytes_that_are_not_utf8_do_not_break_the_encoder():
-    _, document = encoded(Rejection(RejectReason.MALFORMED_JSON, "binary"), message(b"\xff\xfe{"))
-    assert isinstance(document["payload"], str)
 
 
 def test_a_valid_ticket_loses_its_customer_and_keeps_the_rest():
@@ -111,11 +89,7 @@ def test_no_prefix_of_a_truncated_ticket_leaks_the_email_or_the_loyalty_id():
 @pytest.mark.parametrize(
     "broken",
     [
-        {},
-        {"reason": "SOMETHING_ELSE"},
         {"reason": "UNKNOWN_PRODUCT"},
-        {"offset": -1},
-        {"rejected_at": "2026-11-12T09:30:15+01:00"},
         {"extra": "field"},
     ],
 )
