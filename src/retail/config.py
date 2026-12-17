@@ -130,20 +130,36 @@ def _number[T: (int, float)](env: Mapping[str, str], name: str, default: str, ki
 
 @dataclass(frozen=True, slots=True)
 class DbtSettings:
-    full_refresh: bool  # rebuild every incremental model from scratch (the escape hatch)
+    incremental: (
+        bool  # DBT_INCREMENTAL: opt in to the incremental silver lines and fact in run-day / backfill
+    )
+    full_refresh: bool  # DBT_FULL_REFRESH: rebuild everything once, even when incremental is on
     lookback_hours: int  # overlap re-read below the bronze watermark by the incremental silver models
+
+    @property
+    def rebuild_everything(self) -> bool:
+        """Incremental is opt-in: at this volume a full build is already cheap (docs/incrementalidad.md)."""
+        return self.full_refresh or not self.incremental
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> DbtSettings:
         env = os.environ if env is None else env
-        flag = (env.get("DBT_FULL_REFRESH") or "").strip().lower()
-        if flag not in _TRUE | _FALSE:
-            raise ConfigError(f"DBT_FULL_REFRESH must be 1/true/yes or 0/false/no, got {flag!r}")
         hours = env.get("DBT_LOOKBACK_HOURS") or "6"
         if not hours.isdigit():
             raise ConfigError(f"DBT_LOOKBACK_HOURS must be a whole number of hours, got {hours!r}")
-        return cls(full_refresh=flag in _TRUE, lookback_hours=int(hours))
+        return cls(
+            incremental=_flag(env, "DBT_INCREMENTAL"),
+            full_refresh=_flag(env, "DBT_FULL_REFRESH"),
+            lookback_hours=int(hours),
+        )
 
 
 _TRUE = {"1", "true", "yes"}
 _FALSE = {"", "0", "false", "no"}
+
+
+def _flag(env: Mapping[str, str], name: str) -> bool:
+    value = (env.get(name) or "").strip().lower()
+    if value not in _TRUE | _FALSE:
+        raise ConfigError(f"{name} must be 1/true/yes or 0/false/no, got {value!r}")
+    return value in _TRUE

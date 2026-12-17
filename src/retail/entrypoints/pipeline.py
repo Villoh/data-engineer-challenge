@@ -89,7 +89,9 @@ def _wiring_from_env() -> Wiring:
         from retail.infrastructure.dbt import DbtTransformer
 
         settings = DbtSettings.from_env()
-        return DbtTransformer(full_refresh=settings.full_refresh, lookback_hours=settings.lookback_hours)
+        return DbtTransformer(
+            full_refresh=settings.rebuild_everything, lookback_hours=settings.lookback_hours
+        )
 
     def deploy_transformer() -> Transformer:
         from retail.infrastructure.dbt import DbtTransformer
