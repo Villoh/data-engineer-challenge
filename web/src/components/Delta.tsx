@@ -10,6 +10,7 @@ interface Props {
 }
 
 export function Delta({ ratio, days, upIsGood, provisionalNoteId }: Props) {
+  const direction = ratio > 0 ? "up" : ratio < 0 ? "down" : "unchanged";
   const tone = ratio === 0 ? "text-muted" : ratio > 0 === upIsGood ? "text-ok-ink" : "text-danger";
   return (
     <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
@@ -21,7 +22,9 @@ export function Delta({ ratio, days, upIsGood, provisionalNoteId }: Props) {
             <path d="M6 2.5 10 8H2Z" fill="currentColor" />
           )}
         </svg>
-        {formatChange(ratio)}
+        {/* The signed figure is read as "dash 1.9": screen readers get the direction as a word. */}
+        <span className="sr-only">{ratio === 0 ? direction : `${direction} ${formatChange(Math.abs(ratio)).replace(/^\+/, "")}`}</span>
+        <span aria-hidden="true">{formatChange(ratio)}</span>
       </span>{" "}
       <span className="text-muted">vs previous {days} days</span>
       {provisionalNoteId && (
