@@ -11,7 +11,8 @@ async page => {
     const label = el.closest("label");
     const ring = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2
       ? `outline ${cs.outlineWidth}`
-      : label && getComputedStyle(label).outlineStyle !== "none" ? "label outline" : "NO RING";
+      : label && getComputedStyle(label).outlineStyle !== "none" ? "label outline"
+      : el.parentElement && getComputedStyle(el.parentElement).outlineStyle !== "none" ? "field outline" : "NO RING";
     const name = el.getAttribute("aria-label") || (el.labels?.[0]?.innerText ?? "") || el.innerText || el.value;
     const r = el.getBoundingClientRect();
     return `${el.tagName.toLowerCase()}${el.type ? "[" + el.type + "]" : ""}${el.getAttribute("role") ? " role=" + el.getAttribute("role") : ""} "${name.replace(/\s+/g, " ").trim().slice(0, 50)}" ${Math.round(r.width)}x${Math.round(r.height)} ${ring}`;
@@ -38,8 +39,10 @@ async page => {
   // Keyboard only: change country with the keyboard, open the daily table, open a chart table.
   await page.getByRole("combobox", { name: "Country" }).focus();
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await page.waitForTimeout(1500);
-  log.push(`ArrowDown on Country -> value ${await page.getByRole("combobox", { name: "Country" }).inputValue()}; announcer: "${await page.getByRole("status", { name: "Announcements" }).innerText()}"`);
+  log.push(`ArrowDown, ArrowDown, Enter on Country -> ${await page.getByRole("combobox", { name: "Country" }).innerText()}; announcer: "${await page.getByRole("status", { name: "Announcements" }).innerText()}"`);
   await page.getByRole("button", { name: /Show all \d+ days/ }).focus();
   await page.keyboard.press("Enter");
   log.push(`Enter on day toggle -> ${await describe()} aria-expanded=${await page.evaluate(() => document.activeElement.getAttribute("aria-expanded"))}`);
