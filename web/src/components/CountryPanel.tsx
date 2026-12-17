@@ -8,6 +8,7 @@ import { useAnnounceChanges } from "./Announcer";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { Chart } from "./Chart";
 import { DailyTable } from "./DailyTable";
+import { CurrencyNote } from "./CurrencyNote";
 import { Delta } from "./Delta";
 import { BoxIcon, ReceiptIcon, ReturnIcon, TrendIcon } from "./icons";
 import { Chip, KpiCard, Panel } from "./Panel";
@@ -67,7 +68,11 @@ export function CountryPanel({ country, range, lastBusinessDate }: Props) {
   };
 
   return (
-    <Panel title="Country KPIs" meta={<Chip tone="accent">{country}</Chip>}>
+    <Panel
+      title="Country KPIs"
+      meta={<Chip tone="accent">{country}</Chip>}
+      note={<CurrencyNote country={country} target={query.data?.currency ?? "EUR"} />}
+    >
       <QueryBoundary
         query={query}
         loadingLabel="Loading country KPIs"

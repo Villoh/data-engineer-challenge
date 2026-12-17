@@ -19,6 +19,14 @@ export const formatCompact = (value: number) =>
 const CHANGE = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
 export const formatChange = (ratio: number) => CHANGE.format(ratio);
 
+// The note shown when amounts are converted: null when every store already sells in the target currency.
+export function conversionNote(target: string, storeCurrencies: string[]): string | null {
+  const sources = [...new Set(storeCurrencies)].filter((c) => c !== target).sort();
+  if (sources.length === 0) return null;
+  const list = sources.length === 1 ? sources[0] : `${sources.slice(0, -1).join(", ")} and ${sources.at(-1)}`;
+  return `Amounts in ${target}, converted from ${list} at each day's rate`;
+}
+
 const LONG_DATE = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 export const formatLongDate = (date: string) => LONG_DATE.format(new Date(date));
 

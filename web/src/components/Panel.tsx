@@ -7,11 +7,13 @@ interface PanelProps {
   title: string;
   // Context chips next to the title (outside the heading, so the region keeps its name).
   meta?: ReactNode;
+  // A short line under the title (for example how amounts were converted).
+  note?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }
 
-export function Panel({ title, meta, actions, children }: PanelProps) {
+export function Panel({ title, meta, note, actions, children }: PanelProps) {
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const context = useMemo(() => ({ focusHeading: () => heading.current?.focus() }), []);
@@ -27,6 +29,7 @@ export function Panel({ title, meta, actions, children }: PanelProps) {
               {title}
             </h2>
             {meta}
+            {note && <p className="basis-full text-xs text-muted">{note}</p>}
           </div>
           {actions}
         </div>

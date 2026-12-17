@@ -3,6 +3,7 @@ import type { Country, DateRange } from "../api/client";
 import { useTopProducts } from "../api/hooks";
 import { formatInt, formatMoney } from "../lib/format";
 import { useAnnounceChanges } from "./Announcer";
+import { CurrencyNote } from "./CurrencyNote";
 import { Chip, Panel, ScrollArea } from "./Panel";
 import { Select } from "./Select";
 import { QueryBoundary, TableSkeleton } from "./QueryBoundary";
@@ -28,7 +29,13 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
   );
 
   return (
-    <Panel title="Top products" meta={<Chip tone="accent">{country}</Chip>} actions={picker}>
+    <Panel
+      title="Top products"
+      meta={<Chip tone="accent">{country}</Chip>}
+      // Sales here are sales_net_eur by contract.
+      note={<CurrencyNote country={country} target="EUR" />}
+      actions={picker}
+    >
       <QueryBoundary
         query={query}
         loadingLabel="Loading top products"

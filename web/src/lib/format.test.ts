@@ -1,4 +1,4 @@
-import { formatChange, formatLongDate, formatMonth, formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
+import { conversionNote, formatChange, formatLongDate, formatMonth, formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
 
 describe("formatMoney", () => {
   it("shows two decimals and the currency symbol", () => {
@@ -39,6 +39,23 @@ describe("formatChange", () => {
 
   it("shows no sign for no change", () => {
     expect(formatChange(0)).toBe("0%");
+  });
+});
+
+describe("conversionNote", () => {
+  it("names the local currency when it is not the target", () => {
+    expect(conversionNote("EUR", ["GBP", "GBP"])).toBe("Amounts in EUR, converted from GBP at each day's rate");
+  });
+
+  it("is null when every store already sells in the target currency", () => {
+    expect(conversionNote("EUR", ["EUR", "EUR"])).toBeNull();
+    expect(conversionNote("EUR", [])).toBeNull();
+  });
+
+  it("lists several local currencies and leaves the target out", () => {
+    expect(conversionNote("EUR", ["USD", "EUR", "GBP"])).toBe(
+      "Amounts in EUR, converted from GBP and USD at each day's rate",
+    );
   });
 });
 
