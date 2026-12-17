@@ -142,16 +142,22 @@ class EnrichmentService:
     def _apply_catalog(self) -> set[str]:
         """Apply every pending catalog change. Returns the SKUs it touched."""
         # The catalog group never commits, so every start replays the topic from the beginning.
+        # It is polled on every cycle, even when caught up: librdkafka evicts a consumer that is not polled
+        # within max.poll.interval.ms, and the source clock can stand still for longer than that.
         changed: set[str] = set()
-        while not self._catalog.caught_up():
-            for message in self._catalog.poll(timeout_s=self._poll_timeout_s):
+        timeout_s = 0.0
+        while True:
+            messages = self._catalog.poll(timeout_s=timeout_s)
+            for message in messages:
                 change = parse_catalog_change(message.value or b"")
                 if isinstance(change, Rejection):
                     self._reject(change, message)
                 else:
                     self._reference.products.apply(change)
                     changed.add(change.sku)
-        return changed
+            if not messages and self._catalog.caught_up():
+                return changed
+            timeout_s = self._poll_timeout_s
 
     def _process(self, messages: list[Message]) -> None:
         refs: dict[TicketLine, Message] = {}
