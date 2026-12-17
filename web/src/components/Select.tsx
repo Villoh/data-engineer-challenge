@@ -111,7 +111,7 @@ export function Select<V extends string>({ label, value, onChange, options, grou
         onMouseMove={() => index !== active && setActive(index)}
         onClick={() => choose(index)}
         className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm ${
-          index === active ? "bg-sunken outline-1 outline-border-strong forced-colors:outline-2 forced-colors:outline-[Highlight]" : ""
+          index === active ? "bg-sunken -outline-offset-1 outline-1 outline-border-strong forced-colors:-outline-offset-2 forced-colors:outline-2 forced-colors:outline-[Highlight]" : ""
         } ${selected ? "font-semibold" : ""}`}
       >
         {/* Selected is a check mark plus weight, never colour alone. */}
