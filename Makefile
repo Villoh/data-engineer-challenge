@@ -8,14 +8,14 @@ export
 APP := docker compose -f compose.app.yaml
 KEY := $(if $(SNOWFLAKE_PRIVATE_KEY_PATH),$(SNOWFLAKE_PRIVATE_KEY_PATH),./secrets/rsa_key.p8)
 
-.PHONY: reconcile check-key help source deploy run-day backfill stream test api web mcp stop selfcheck load-test hooks dev-test
+.PHONY: reconcile check-key help source deploy run-day backfill stream test api web mcp stop selfcheck load-test hooks dev-test e2e
 
 # Sin esta guardia Docker crearía un directorio en lugar del fichero de clave al montarlo.
 check-key:
 	@test -f "$(KEY)" || (echo "Falta la clave privada de Snowflake: $(KEY) (ver setup/snowflake_setup.sql y .env.example)"; exit 2)
 
 help:
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 source: ## Levanta el sistema origen (localhost:3001) y Kafka (localhost:19092)
 	docker compose up -d --build redpanda source-system
@@ -61,6 +61,9 @@ reconcile: check-key ## Compara la vista con sales.enriched y los totales de con
 
 hooks: ## Activa los hooks de git del repo (commits convencionales)
 	git config core.hooksPath .githooks
+
+e2e: ## (Mueve el reloj del origen) Prueba de extremo a extremo con su propio kit: ARGS="--dry-run" para solo imprimir
+	scripts/e2e.sh $(ARGS)
 
 dev-test: ## Tests, arquitectura y lint en el host con uv (desarrollo)
 	uv run pytest -q && uv run lint-imports && uv run ruff check . && uv run ruff format --check .
