@@ -52,7 +52,7 @@ DATA_MODEL = """\
   are inclusive and at most 92 days.
 - Every requested day is returned: a day without sales has `has_data: false` and zeros.
 - Country codes are ISO 3166 alpha-2 and case sensitive. Store codes come from `list_stores`.
-- Product rankings are by net EUR sales (ties by units, then model code) and use the model's current
+- Product rankings are by net EUR sales (ties by model code, ascending) and use the model's current
   name and family.
 """
 
