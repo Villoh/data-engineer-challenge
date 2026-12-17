@@ -1,4 +1,4 @@
-import { createContext, useId, useMemo, useRef, type ReactNode } from "react";
+import { createContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 // Lets a panel's content send focus to the panel heading (after a retry replaces the error).
 export const PanelContext = createContext<{ focusHeading: () => void } | null>(null);
@@ -94,10 +94,30 @@ export function KpiCard({ label, value, hint, series, featured, delta }: KpiCard
   );
 }
 
-// Scrollable content must be reachable with the keyboard, so it is a focusable, named region.
+// Scrollable content must be reachable with the keyboard, so the named region becomes a tab stop
+// while (and only while) its content overflows.
 export function ScrollArea({ label, className, children }: { label: string; className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setScrollable(el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div role="region" aria-label={label} tabIndex={0} className={`rounded-lg border border-line ${className}`}>
+    <div
+      ref={ref}
+      role="region"
+      aria-label={label}
+      tabIndex={scrollable ? 0 : undefined}
+      className={`rounded-lg border border-line ${className}`}
+    >
       {children}
     </div>
   );
