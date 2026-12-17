@@ -148,33 +148,33 @@ export function Select<V extends string>({ label, value, onChange, options, grou
           <ChevronIcon />
         </span>
       </div>
-      {open && (
-        <Popover className="inset-x-0 p-1">
-          <div
-            ref={listRef}
-            id={listId}
-            role="listbox"
-            aria-labelledby={labelId}
-            tabIndex={-1}
-            className="max-h-[min(18rem,50vh)] overflow-y-auto overscroll-contain"
-          >
-            {groups
-              ? groups.map((group, g) => (
-                  <div key={group.label} role="group" aria-labelledby={`${id}group${g}`}>
-                    <div
-                      id={`${id}group${g}`}
-                      role="presentation"
-                      className="px-3 pt-2 pb-1 text-[0.6875rem] font-semibold tracking-[0.08em] text-muted uppercase"
-                    >
-                      {group.label}
-                    </div>
-                    {group.options.map(renderOption)}
+      {/* Always in the DOM (hidden while closed) so aria-controls always points at a real listbox. */}
+      <Popover hidden={!open} className={`inset-x-0 p-1 ${groups ? "" : "min-w-40"}`}>
+        <div
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-labelledby={labelId}
+          tabIndex={-1}
+          className="max-h-[min(18rem,50vh)] overflow-y-auto overscroll-contain"
+        >
+          {/* Options exist only while open: a closed list is an empty, hidden listbox. */}
+          {open && groups
+            ? groups.map((group, g) => (
+                <div key={group.label} role="group" aria-labelledby={`${id}group${g}`}>
+                  <div
+                    id={`${id}group${g}`}
+                    role="presentation"
+                    className="px-3 pt-2 pb-1 text-[0.6875rem] font-semibold tracking-[0.08em] text-muted uppercase"
+                  >
+                    {group.label}
                   </div>
-                ))
-              : flat.map(renderOption)}
-          </div>
-        </Popover>
-      )}
+                  {group.options.map(renderOption)}
+                </div>
+              ))
+            : open && flat.map(renderOption)}
+        </div>
+      </Popover>
     </div>
   );
 }
