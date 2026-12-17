@@ -97,6 +97,9 @@ unit_tests:
   - name: fct_sales_line_converts_at_the_business_date_rate_and_rounds_half_up
     model: fct_sales_line
     description: 'EUR = net / rate of the business date (not of the UTC day), rounded once per line, half up; pos-a and pos-b are unioned'
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('stg_pos_a_lines')
         rows:
@@ -126,6 +129,9 @@ unit_tests:
   - name: fct_sales_line_takes_the_region_in_force_at_the_business_date
     model: fct_sales_line
     description: 'valid_to is exclusive: the day the region changes already belongs to the new one'
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('stg_pos_a_lines')
         rows:
@@ -152,6 +158,9 @@ unit_tests:
   - name: fct_sales_line_takes_family_and_price_in_force_at_the_sale_instant
     model: fct_sales_line
     description: 'Product versions are matched on the instant, not the day'
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('stg_pos_a_lines')
         rows:
@@ -177,6 +186,9 @@ unit_tests:
   - name: fct_sales_line_never_drops_a_sale_for_a_late_arriving_product
     model: fct_sales_line
     description: 'Before the first insert the first version applies; after a delete the last known version applies'
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('stg_pos_a_lines')
         rows:
@@ -207,6 +219,9 @@ unit_tests:
   - name: fct_sales_line_never_drops_a_sale_made_before_the_first_store_snapshot
     model: fct_sales_line
     description: 'Before the first version of the store, the first version applies (not the latest one)'
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('stg_pos_a_lines')
         rows:
@@ -230,6 +245,9 @@ unit_tests:
   - name: fct_sales_line_excludes_only_lines_with_no_history_or_no_rate
     model: fct_sales_line
     description: 'The only exclusions: a SKU that never appeared in the catalog and a currency with no rate on or before the day'
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('stg_pos_a_lines')
         rows:
