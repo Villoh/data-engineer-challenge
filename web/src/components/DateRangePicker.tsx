@@ -250,7 +250,8 @@ function RangeDialog({ range, edge, max, country, onDone, onClose }: DialogProps
       {/* Phones get a bottom sheet over a scrim; wider screens an anchored popover. */}
       <div aria-hidden className="fixed inset-0 z-30 bg-fg/40 min-[30rem]:hidden" onClick={() => onClose(false)} />
       <Popover ref={dialog} sheet role="dialog" aria-modal="true" aria-labelledby={`${id}title`} onKeyDown={onDialogKey} className="w-max p-3 max-[30rem]:w-auto">
-        <div className="mx-auto w-[calc(7*2.75rem)] min-[48rem]:w-[calc(14*2.75rem+1.5rem)]">
+        {/* Days are 44 px; on the narrowest phones 42 px, so a week fits 320 px without scrolling sideways. */}
+        <div className="mx-auto w-[calc(7*var(--day))] [--day:2.75rem] max-[22rem]:[--day:2.625rem] min-[48rem]:w-[calc(14*var(--day)+1.5rem)]">
           <h2 id={`${id}title`} className="px-1 text-xs font-semibold tracking-[0.04em] text-muted">
             {draft.editing === "start" ? "Choose start date" : "Choose end date"}
           </h2>
@@ -308,7 +309,7 @@ function RangeDialog({ range, edge, max, country, onDone, onClose }: DialogProps
                                 }}
                               />
                             ) : (
-                              <td key={`blank${d}`} className="size-11" />
+                              <td key={`blank${d}`} className="size-(--day)" />
                             ),
                           )}
                         </tr>
@@ -410,7 +411,7 @@ function DayCell({ day, focused, today, disabled, noData, edge, inRange, filled,
         />
       )}
       <span
-        className={`relative mx-auto grid size-11 cursor-pointer place-items-center rounded-full text-sm tabular-nums group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus ${tone} ${
+        className={`relative mx-auto grid size-(--day) cursor-pointer place-items-center rounded-full text-sm tabular-nums group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus ${tone} ${
           today && !filled ? "ring-2 ring-accent ring-inset forced-colors:ring-[CanvasText]" : ""
         } ${pendingEnd ? "border-2 border-dashed border-accent forced-colors:border-[Highlight]" : ""}`}
       >
