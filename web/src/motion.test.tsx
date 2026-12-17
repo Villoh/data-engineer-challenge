@@ -86,8 +86,36 @@ describe("count-up", () => {
     mockReducedMotion(true);
     const { result, rerender } = renderHook(({ value }) => useCountUp(value), { initialProps: { value: 1000 } });
     expect(result.current).toBe(1000);
+    expect(vi.getTimerCount()).toBe(0);
     rerender({ value: 2000 });
     expect(result.current).toBe(2000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("renders the final figure synchronously under reduced motion, with nothing scheduled", () => {
+    mockReducedMotion(true);
+    render(
+      <p data-testid="figure">
+        <AnimatedNumber value={1234.5} format={(v: number) => `€${v.toFixed(2)}`} />
+      </p>,
+    );
+    const copies = within(screen.getByTestId("figure")).getAllByText("€1234.50");
+    // Both the accessible copy and the visible one already show the final value.
+    expect(copies).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("counts again only when the value changes, never on an identical refresh", () => {
+    mockReducedMotion(false);
+    const { result, rerender } = renderHook(({ value }) => useCountUp(value), { initialProps: { value: 1000 } });
+    advance(COUNT_UP_FIRST_MS * 2);
+    for (let i = 0; i < 3; i++) {
+      rerender({ value: 1000 });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(result.current).toBe(1000);
+    }
+    rerender({ value: 1500 });
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
   });
 
   it("never lets assistive technology hear the moving digits", () => {
