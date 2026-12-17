@@ -65,6 +65,18 @@ describe("comparison with the previous period", () => {
     expect(sales).not.toHaveTextContent("vs previous");
   });
 
+  // Real case: the history starts inside the previous period, so its totals cover fewer days.
+  it("shows no comparison when the previous period has fewer days with data", async () => {
+    previousPeriod((kpis) => {
+      const days = kpis.days.map((d, i) => (i < 10 ? { ...d, has_data: false } : d));
+      return halved({ ...kpis, days });
+    });
+    renderApp();
+    const sales = await screen.findByRole("group", { name: "Sales" });
+    await waitFor(() => expect(sales).toHaveTextContent("€14,007.00"));
+    expect(sales).not.toHaveTextContent("vs previous");
+  });
+
   it("leaves the totals alone when the previous period fails", async () => {
     previousPeriod(() => problem(503, "Service Unavailable", "warehouse unreachable"));
     renderApp();
