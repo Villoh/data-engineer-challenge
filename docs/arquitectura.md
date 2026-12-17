@@ -183,9 +183,13 @@ Los grupos de consumo llevan el prefijo `KAFKA_GROUP_PREFIX`:
 | Grupo | Quién | Commit |
 |---|---|---|
 | `ingest` | `job` (backfill, run-day) | Sí, tras insertar el lote en bronze |
-| `enrichment` | `stream`, tickets | Sí, solo cuando ninguna línea puede cambiar |
+| `enrichment` | `stream`, tickets | Sí, en cada ciclo tras el `flush`, por partición hasta la línea más antigua que aún puede cambiar |
 | `enrichment-catalog` | `stream`, catálogo | Nunca: se reproduce entero en cada arranque |
 | `reconcile-<8 hex>` | `reconcile` | Nunca |
+
+**Qué reproduce un reinicio del stream.** Una línea "aún puede cambiar" si su día no está asentado (fecha del evento + 1 >= `as_of` del reloj) o si espera a que su SKU llegue al catálogo. En cada ciclo, después del `flush`, cada partición de `pos-a.tickets` se confirma hasta el primer mensaje con una línea así, y entera si no hay ninguna. Tras un reinicio (caída, `SIGTERM` o `docker restart`) el grupo relee, por partición, desde esa línea hasta el final: en régimen normal, los tickets del último día o dos. Esas líneas se vuelven a publicar con la misma clave y, si nada cambió, con el mismo valor; nada anterior se republica y ninguna línea pendiente se pierde (at-least-once). Dos casos alargan la relectura: un SKU que nunca llega al catálogo fija su partición en esa línea (se ve en `retail_stream_pending_lines` y en el resumen), y si el conjunto de líneas no asentadas se llena (100.000) no se confirma nada hasta el siguiente reinicio.
+
+Todos los consumidores se consultan (`poll`) en cada ciclo, también el del catálogo cuando ya está al día: librdkafka expulsa del grupo a un consumidor que pasa más de `max.poll.interval.ms` (5 min) sin consultar, y el reloj del origen puede estar parado más tiempo.
 
 ## Consecuencias asumidas
 

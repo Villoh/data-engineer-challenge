@@ -138,12 +138,16 @@ INFO retail.application.ingest.pipeline run finished run_id=... kind=run-day fro
 | Línea | Significado |
 |---|---|
 | `reference loaded as_of=D snapshots=N rates=N` | Tiendas y FX cargados; se repite al mover el reloj |
-| `unsettled lines=N as_of=D` | Hay líneas cuyo día aún puede cambiar; mientras N > 0 no se confirman offsets |
-| `awaiting product in the catalog lines=N` (WARNING) | Ventas de un SKU cuyo alta de catálogo aún no ha llegado |
+| `summary enriched=... pending=... unsettled=... latency_max_s=... over_limit=... caught_up=...` | Resumen cada `METRICS_SUMMARY_INTERVAL_S` (30 s): totales, líneas que aún pueden cambiar y latencia |
+| `awaiting product in the catalog lines=N` (WARNING) | Ventas de un SKU cuyo alta de catálogo aún no ha llegado. Solo cuando N cambia; `lines=0` indica que se resolvieron |
 | `rejected reason=... ref=topic:partition:offset detail=...` (WARNING) | Mensaje rechazado: latidos y JSON truncado son esperables |
 | `stream failed: ...` | Salida con código 1: configuración, Kafka o origen no disponibles al arrancar |
 
-Con el dataset de desarrollo, al publicarse todo el periodo se esperan 3 `NOT_A_TICKET` y 11 `MALFORMED_JSON`. Los últimos días permanecen *unsettled* tras el último movimiento del reloj; no es un bloqueo.
+Con el dataset de desarrollo, al publicarse todo el periodo se esperan 3 `NOT_A_TICKET` y 11 `MALFORMED_JSON`. Los últimos días permanecen *unsettled* tras el último movimiento del reloj; no es un bloqueo: los offsets avanzan hasta ellos y un reinicio solo relee desde ahí (ver [arquitectura.md](arquitectura.md)).
+
+Rendimiento medido sobre el kit con el stream en contenedor (reloj movido 20 días de golpe, 156.336 líneas): p50 12 s y p95 19 s desde el mensaje de entrada, frente a p50 132 s y p95 252 s antes de acortar la espera de `fetch` (`fetch.wait.max.ms` 100 ms, en `infrastructure/kafka/consumer.py`) y leer hasta 2.000 tickets por ciclo (`_BATCH` en `application/enrichment/service.py`); en el host, unas 7.500 líneas/s frente a ~650. Un día tras 6 min sin mover el reloj: p95 2 s. No son variables de entorno: son constantes con su porqué en el código.
+
+Tras un reinicio, las líneas que se releen (la cola no asentada) se publican otra vez y cuentan en `latency_max_s` y `over_limit` con su hora de entrada original: el proceso nuevo no sabe que ya se publicaron. Esos valores altos justo después de un reinicio no son líneas nuevas tardías.
 
 ## Fallos frecuentes
 
