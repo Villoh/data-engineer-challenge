@@ -19,7 +19,7 @@ La suite es corta a propósito: cada test fija una regla del dominio, un caso su
 | dbt sin conexión | `dbt/project_tests/` | 15 | DDL contra bronze.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
 | Integración Snowflake | `tests/integration/snowflake/` | 7 | Cargador, idempotencia, 50.000 filas, `dbt run` en un esquema propio con sufijo aleatorio | Credenciales `SNOWFLAKE_*` |
 | Integración Kafka | `tests/integration/kafka/` | 3 | Publicar, consumir, confirmar y reanudar contra un Redpanda desechable | Docker |
-| dbt contra Snowflake | `dbt/` | 35 unitarios y 130 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
+| dbt contra Snowflake | `dbt/` | 52 unitarios y 83 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
 | Dashboard | `web/src/` | 217 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
 
 La suma de los niveles que se ejecutan por defecto es 431; con los 15 de integración, 446. Los 117 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
@@ -102,7 +102,7 @@ Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simul
 | `make selfcheck` | 14/14 |
 | Tests de Python | ~630 en el README; 431 por defecto en esta rama |
 | Tests del dashboard | 87 |
-| Tests de dbt contra Snowflake | 165 (35 unitarios y 130 de datos) |
+| Tests de dbt contra Snowflake | 135 (52 unitarios y 83 de datos) |
 | k6, 840.000 filas sintéticas, 4 workers | p95 79 ms, 0 % de errores |
 | Conciliación de silver y `agg_store_day` en Python (dbt.md) | 1.608 tienda-día sin diferencias en unidades, neto local y devoluciones |
 

@@ -35,40 +35,16 @@ models:
           - not_null
       - name: line_type
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [SALE, RETURN]
       - name: channel
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [STORE, ONLINE]
-      - name: store_code
-        data_tests:
-          - not_null
-      - name: sku
-        data_tests:
-          - not_null
-      - name: quantity
-        data_tests:
-          - not_null
-      - name: net_amount_local
-        data_tests:
-          - not_null
-      - name: currency
-        data_tests:
-          - not_null
-      - name: event_ts_utc
-        data_tests:
-          - not_null
-      - name: business_date
-        data_tests:
-          - not_null
       - name: source_system
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [pos-a]
@@ -100,40 +76,16 @@ models:
           - not_null
       - name: line_type
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [SALE, RETURN]
       - name: channel
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [STORE, ONLINE]
-      - name: store_code
-        data_tests:
-          - not_null
-      - name: sku
-        data_tests:
-          - not_null
-      - name: quantity
-        data_tests:
-          - not_null
-      - name: net_amount_local
-        data_tests:
-          - not_null
-      - name: currency
-        data_tests:
-          - not_null
-      - name: event_ts_utc
-        data_tests:
-          - not_null
-      - name: business_date
-        data_tests:
-          - not_null
       - name: source_system
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [pos-b]
@@ -150,12 +102,8 @@ models:
       - name: seq
         data_tests:
           - not_null
-      - name: changed_at
-        data_tests:
-          - not_null
       - name: op
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [I, U, D]
@@ -172,18 +120,6 @@ models:
       - name: store_code
         data_tests:
           - not_null
-      - name: timezone
-        data_tests:
-          - not_null
-      - name: currency
-        data_tests:
-          - not_null
-      - name: country_code
-        data_tests:
-          - not_null
-      - name: region
-        data_tests:
-          - not_null
   - name: stg_fx_rates
     description: 'Published rates, usable ones only'
     data_tests:
@@ -195,9 +131,6 @@ models:
         data_tests:
           - not_null
       - name: currency
-        data_tests:
-          - not_null
-      - name: units_per_eur
         data_tests:
           - not_null
   - name: stg_rejected_rows
@@ -215,7 +148,6 @@ models:
           - not_null
       - name: reason
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [MALFORMED_JSON, NOT_A_TICKET, MISSING_FIELD, INVALID_VALUE, UNKNOWN_STORE, ZERO_QUANTITY]

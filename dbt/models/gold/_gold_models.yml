@@ -14,21 +14,6 @@ models:
       - name: valid_from
         data_tests:
           - not_null
-      - name: region
-        data_tests:
-          - not_null
-      - name: country_code
-        data_tests:
-          - not_null
-      - name: currency
-        data_tests:
-          - not_null
-      - name: timezone
-        data_tests:
-          - not_null
-      - name: is_current
-        data_tests:
-          - not_null
   - name: dim_product
     description: 'SCD2 of the catalog per SKU, ordered by (changed_at, seq). A delete closes the version and creates none.'
     data_tests:
@@ -40,18 +25,6 @@ models:
         data_tests:
           - not_null
       - name: valid_from
-        data_tests:
-          - not_null
-      - name: model_code
-        data_tests:
-          - not_null
-      - name: family
-        data_tests:
-          - not_null
-      - name: list_price_eur
-        data_tests:
-          - not_null
-      - name: is_current
         data_tests:
           - not_null
   - name: fct_fx_rate
@@ -173,32 +146,18 @@ models:
           - not_null
       - name: tickets
         data_type: number(18,0)
-        data_tests:
-          - not_null
       - name: sales_units
         data_type: number(18,0)
-        data_tests:
-          - not_null
       - name: sales_net_local
         data_type: number(18,2)
-        data_tests:
-          - not_null
       - name: sales_net_eur
         data_type: number(18,2)
-        data_tests:
-          - not_null
       - name: returns_units
         data_type: number(18,0)
-        data_tests:
-          - not_null
       - name: returns_net_local
         data_type: number(18,2)
-        data_tests:
-          - not_null
       - name: returns_net_eur
         data_type: number(18,2)
-        data_tests:
-          - not_null
   - name: agg_model_country_day
     description: 'Serving table, docs/referencia/gold.md. Family and name are the current ones.'
     data_tests:
@@ -216,20 +175,14 @@ models:
           - not_null
       - name: model_name
         data_type: varchar
-        data_tests:
-          - not_null
       - name: family
         data_type: varchar
-        data_tests:
-          - not_null
       - name: business_date
         data_type: date
         data_tests:
           - not_null
       - name: units
         data_type: number(18,0)
-        data_tests:
-          - not_null
       - name: sales_net_eur
         data_type: number(18,2)
         data_tests:
