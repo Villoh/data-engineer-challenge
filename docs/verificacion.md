@@ -20,7 +20,7 @@ La suite es corta a propósito: cada test fija una regla del dominio, un caso su
 | Integración Snowflake | `tests/integration/snowflake/` | 7 | Cargador, idempotencia, 50.000 filas, `dbt run` en un esquema propio con sufijo aleatorio | Credenciales `SNOWFLAKE_*` |
 | Integración Kafka | `tests/integration/kafka/` | 3 | Publicar, consumir, confirmar y reanudar contra un Redpanda desechable | Docker |
 | dbt contra Snowflake | `dbt/` | 52 unitarios y 83 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
-| Dashboard | `web/src/` | 217 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
+| Dashboard | `web/src/` | 117 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
 
 La suma de los niveles que se ejecutan por defecto es 431; con los 15 de integración, 446. Los 117 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
 
@@ -100,8 +100,8 @@ Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simul
 | `make reconcile` | **OK**: vista y topic idénticos (338.413 líneas del TPV nuevo, 0 diferencias de campo) y gold igual a los totales de control en los 42 días |
 | API frente a totales de control | Devuelve exactamente los totales de una tienda y de un país; los errores son `application/problem+json` |
 | `make selfcheck` | 14/14 |
-| Tests de Python | ~630 en el README; 431 por defecto en esta rama |
-| Tests del dashboard | 87 |
+| Tests de Python | 431 por defecto |
+| Tests del dashboard | 117 |
 | Tests de dbt contra Snowflake | 135 (52 unitarios y 83 de datos) |
 | k6, 840.000 filas sintéticas, 4 workers | p95 79 ms, 0 % de errores |
 | Conciliación de silver y `agg_store_day` en Python (dbt.md) | 1.608 tienda-día sin diferencias en unidades, neto local y devoluciones |
@@ -110,7 +110,7 @@ Ejecutar el SQL en Snowflake encontró un fallo que ninguna prueba sin conexión
 
 ## Lo que no se ha verificado
 
-- **Otro dataset.** La evaluación usa fechas, tiendas y volúmenes distintos. No hay una prueba automatizada de extremo a extremo que levante el origen, mueva el reloj y ejecute `reconcile`; la ausencia de fechas o tiendas fijas se apoya en revisión y en que los tests usan fixtures. Tampoco se han probado datasets de órdenes de magnitud mayores.
+- **Otro dataset.** La evaluación usa fechas, tiendas y volúmenes distintos. `make e2e` levanta su propio origen, mueve el reloj y ejecuta `reconcile`, pero con el mismo dataset de desarrollo (un evaluador independiente probó además una ventana a mitad del rango, con las mismas líneas); la ausencia de fechas o tiendas fijas se apoya en revisión y en los fixtures. Tampoco se han probado datasets de órdenes de magnitud mayores.
 - **Otra cuenta de Snowflake** distinta de la del autor, ni una clave privada con passphrase dentro del contenedor.
 - **Importes en EUR:** los totales de control están en moneda local, así que no hay referencia independiente.
 - **`make load-test`** desde el contenedor hacia `host.docker.internal:5000` agotó el tiempo en la máquina del autor; se midió con `--network host`. En otra máquina puede comportarse distinto.
@@ -118,5 +118,4 @@ Ejecutar el SQL en Snowflake encontró un fallo que ninguna prueba sin conexión
 - **Formas reales de dato** listadas como abiertas en [dbt.md](referencia/dbt.md) (`try_to_number('1.0')` en cantidades, formatos de `exported_at`, fracciones en pos-b) y duplicados de pos-b con valores distintos: ese apartado se escribió con bronze vacío. El README informa de la ejecución completa, pero no he vuelto a comprobarlo.
 - **Días recientes.** Los últimos ~6 días pueden cambiar con líneas tardías; `reconcile` los marca como *settling* y no los juzga.
 - **Memoria del stream:** una entrada por línea vista y hasta 100.000 líneas pendientes; marcado con `# shortcut:` y no probado con meses de ejecución.
-- **Lo que no he ejecutado al escribir estos documentos:** `make test` en contenedor (sí `make dev-test`), los tests de integración de Snowflake y Kafka, los de dbt, los 87 del dashboard (necesitan Node) y cualquier comando contra Snowflake o el reloj del origen. Las cifras de esta sección que no son de la rama proceden del README.
-- **Discrepancia sin resolver:** el README cita 1.360 mensajes de `XX-TST-999`; contando el fichero de eventos de desarrollo salen 1.050.
+- **Lo que no he ejecutado al escribir estos documentos:** los tests de integración de Snowflake y Kafka, y cualquier comando contra el reloj del origen en esta rama. `make test` en contenedor, los 117 del dashboard, `make e2e` y `make selfcheck` sí se ejecutaron (ver el README).

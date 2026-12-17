@@ -114,4 +114,4 @@ Vite, TypeScript y React (`web/`), servido por nginx en el puerto 80 del contene
 
 El dashboard no se refresca solo: las consultas no se repiten por intervalo ni al recuperar el foco (`staleTime` de 60 s, `refetchOnWindowFocus: false`, un reintento). Tras un `run-day`, recarga la página. Los textos de la interfaz están en inglés.
 
-Los tests del dashboard (87, según el README) cubren cliente, hooks, estados, accesibilidad y formato; se ejecutan con `npm test` dentro de `web/` y no se han vuelto a ejecutar al escribir este documento.
+Los tests del dashboard (117) cubren cliente, hooks, estados, accesibilidad y formato; se ejecutan con `npm test` dentro de `web/` y no se han vuelto a ejecutar al escribir este documento.

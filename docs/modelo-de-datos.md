@@ -195,4 +195,4 @@ Ticket de pos-a del fixture `sale_saturday_mx` (sábado 2026-10-03, México): `n
 - Los importes en EUR no tienen referencia independiente: los totales de control están en moneda local ([dbt.md](referencia/dbt.md)).
 - Se asume que la zona horaria de una tienda no cambia; se toma del último snapshot.
 - En pos-b un duplicado no tiene versión: gana la última exportación y después la fila posterior.
-- El README cita 1.360 mensajes rechazados de `XX-TST-999`; en el fichero de eventos del dataset de desarrollo he contado 1.050. No he podido reconciliar la diferencia.
+- `XX-TST-999` aparece en 1.050 mensajes de pos-a del dataset de desarrollo (comprobado en `SILVER.STG_REJECTED_ROWS`: 1.050 rechazos `UNKNOWN_STORE`). Una cifra anterior de 1.360 era errónea.

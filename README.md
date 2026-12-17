@@ -39,7 +39,7 @@ Otros: `make selfcheck`, `make load-test`, `make dev-test` (uv en el host, inclu
 
 ## Decisiones
 
-**Capas clásicas con interfaces explícitas, validadas por máquina.** `entrypoints` → `application` (casos de uso) → `ports` → `domain` (reglas puras); `infrastructure` (Snowflake, Kafka, HTTP, dbt) implementa los puertos. Los puertos son clases abstractas (`ABC`) y cada adaptador las hereda de forma explícita, como en Java: si falta un método, falla al construirse y no en la primera llamada. Hay puerto solo donde hay I/O externo cuya lógica necesito probar con un fake (el stream y el pipeline); en el resto es una función. `import-linter` lo exige en `make test` con 6 contratos. Probé que rompe con una violación deliberada. dbt y el front quedan fuera de las capas.
+**Capas clásicas con interfaces explícitas, validadas por máquina.** `entrypoints` → `application` (casos de uso) → `ports` → `domain` (reglas puras); `infrastructure` (Snowflake, Kafka, HTTP, dbt) implementa los puertos. Los puertos son clases abstractas (`ABC`) y cada adaptador las hereda de forma explícita, como en Java: si falta un método, falla al construirse y no en la primera llamada. Hay puerto solo donde hay I/O externo cuya lógica necesito probar con un fake (el stream y el pipeline); en el resto es una función. `import-linter` lo exige en `make test` con 7 contratos. Probé que rompe con una violación deliberada. dbt y el front quedan fuera de las capas.
 
 **Una regla, dos implementaciones, una conciliación.** El stream calcula `sales.enriched` en Python y la vista `V_SALES_LINES` lo calcula en SQL. En vez de confiar en que coincidan, `make reconcile` lee la vista y el topic completos y los compara línea a línea, y contrasta el gold con `/v1/control-totals` del origen (un sistema independiente de los TPV).
 
@@ -84,7 +84,7 @@ Medido con el dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV 
 - `make load-test` desde el contenedor k6 hacia `host.docker.internal:5000` agotó el tiempo en mi máquina (cortafuegos del host); lo medí con `--network host`.
 - No probado: una clave privada con passphrase en el contenedor, un evaluador con otra cuenta de Snowflake distinta de la mía, datasets de órdenes de magnitud mayores.
 - El conector de Snowflake imprime un `FutureWarning` y un aviso de proxy en cada comando.
-- La tienda `XX-TST-999` aparece en pos-a pero en ningún snapshot ni control total: se rechaza como `UNKNOWN_STORE` (1.360 mensajes).
+- La tienda `XX-TST-999` aparece en pos-a pero en ningún snapshot ni control total: se rechaza como `UNKNOWN_STORE` (1.050 mensajes en el dataset de desarrollo).
 
 ## Qué más he hecho
 
