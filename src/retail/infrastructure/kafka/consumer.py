@@ -19,6 +19,9 @@ def consumer_config(settings: KafkaSettings, group: str) -> dict[str, Any]:
         "group.id": settings.group_prefix + group,
         "enable.auto.commit": False,
         "auto.offset.reset": "earliest",
+        # An uncached watermark query (caught_up) waits for the fetch in flight on the same connection:
+        # with the default 500 ms long poll every cycle paid ~0.45 s per partition.
+        "fetch.wait.max.ms": 100,
     }
 
 
