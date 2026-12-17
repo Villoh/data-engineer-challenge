@@ -12,7 +12,7 @@ from retail.application.enrichment.service import EnrichmentService
 from retail.domain.models import RejectReason
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
-from retail.ports.events import EventStream, PublishError
+from retail.ports.events import EventStream, Message, PublishError
 from tests.application.enrichment.support import (
     CATALOG,
     CATALOG_GROUP,
@@ -293,6 +293,19 @@ def test_a_restart_before_the_commit_does_not_publish_again_what_the_topic_alrea
 
     assert [m.key for m in bus.messages(ENRICHED)] == [SALE_KEY.encode()]
     assert pending(bus) == 0
+
+
+@pytest.mark.parametrize("foreign_key", [b"T-\xc2\xb2", b"\xff\xfe-1", b"no-dash", None])
+def test_a_foreign_message_in_the_output_topic_does_not_stop_the_start(bus, foreign_key):
+    # Someone else wrote to sales.enriched: restoring state skips what it cannot read, like any bad input.
+    log = bus._log.setdefault(ENRICHED, [])
+    log.append(Message(ENRICHED, 0, len(log), foreign_key, b"{}"))
+    publish_ticket(bus, ticket_message("sale_float"))
+
+    restarted = started(bus)
+    restarted.step()
+
+    assert SALE_KEY.encode() in [m.key for m in bus.messages(ENRICHED)]
 
 
 def test_an_older_version_redelivered_after_a_committed_correction_never_wins_after_a_restart(bus):
