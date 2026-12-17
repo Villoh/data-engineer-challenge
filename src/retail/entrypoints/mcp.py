@@ -218,7 +218,7 @@ class HostOriginGuard:
 
 
 def create_app(
-    read_model: KpiReadModel, poll_interval: float = 30, allowed_hosts: Iterable[str] = ()
+    read_model: KpiReadModel, poll_interval: float = 120, allowed_hosts: Iterable[str] = ()
 ) -> Starlette:
     """The first load runs before the app accepts requests; a failing one does not stop it."""
     service = KpiService(read_model)

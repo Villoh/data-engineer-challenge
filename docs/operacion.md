@@ -162,7 +162,7 @@ Tras un reinicio, las líneas que se releen (la cola no asentada) solo se vuelve
 | `run failed: /v1/...: HTTP 503 after 5 attempts` (código 1) | El origen falla ~2 % de las llamadas y limita a 20 req/s; se agotaron los reintentos | Repetir: la ejecución queda anotada como `FAILED` y la carga es idempotente |
 | `dbt run failed with exit code N:` seguido de las últimas 40 líneas | Error de SQL en un modelo o de conexión | Leer la cola; ejecutar `dbt` a mano según [dbt.md](referencia/dbt.md) |
 | La API contesta 503 `Read model unavailable` y `/health` va bien | Aún no hay una ejecución correcta, o `deploy` y la API usan prefijos distintos | Ejecutar `run-day`; usar el mismo `SNOWFLAKE_SCHEMA_PREFIX` en todos los comandos |
-| La API sirve datos viejos tras `run-day` | Sondeo cada 30 s por proceso | Esperar 30 s |
+| La API sirve datos viejos tras `run-day` | Sondeo cada 120 s por proceso | Esperar hasta 2 minutos |
 | `PIPELINE_RUNS` creada antes con `TIMESTAMP_TZ` | `CREATE TABLE IF NOT EXISTS` no la altera ([dbt.md](referencia/dbt.md)) | `DROP TABLE` una vez y volver a ejecutar `deploy` |
 | `make load-test` agota el tiempo contra `host.docker.internal:5000` | Cortafuegos del host del autor | Lanzar la misma imagen con `--network host` y `TARGET_URL=http://localhost:5000` |
 | `FutureWarning` y aviso de proxy en cada comando | El conector de Snowflake | Inocuo |

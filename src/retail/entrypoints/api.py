@@ -33,7 +33,7 @@ def _problem(body: dict) -> JSONResponse:
 
 
 def create_app(
-    read_model: KpiReadModel, poll_interval: float = 30, metrics: PrometheusMetrics | None = None
+    read_model: KpiReadModel, poll_interval: float = 120, metrics: PrometheusMetrics | None = None
 ) -> FastAPI:
     """The first load runs before the app accepts requests; a failing one does not stop it."""
     # shortcut: one registry per uvicorn worker, so a scrape sees one of them. They all poll the same

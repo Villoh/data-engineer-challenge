@@ -167,7 +167,7 @@ flowchart LR
     JOB -- "bronze + dbt run" --> SF
     STR -- "reloj, tiendas, FX" --> SRC
     STR -- "consume tickets y catálogo, publica sales.enriched" --> RP
-    API -- "lee GOLD cada 30 s" --> SF
+    API -- "lee GOLD cada 120 s" --> SF
     WEB -- "proxy /api/" --> API
 ```
 

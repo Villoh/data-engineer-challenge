@@ -69,7 +69,7 @@ Sin consultas a Snowflake por petición. `KpiService` (`application/kpis/service
 
 ```mermaid
 flowchart LR
-    P["poller<br/>cada 30 s"] --> M{"loaded_at de<br/>PIPELINE_RUNS cambió?"}
+    P["poller<br/>cada 120 s"] --> M{"loaded_at de<br/>PIPELINE_RUNS cambió?"}
     M -- "no" --> P
     M -- "sí" --> L["lee AGG_STORE_DAY, AGG_MODEL_COUNTRY_DAY, V_STORE_CURRENT"]
     L --> S["Snapshot nuevo"]
@@ -77,13 +77,13 @@ flowchart LR
 ```
 
 1. Al arrancar se intenta una carga antes de aceptar peticiones. Si falla no detiene la app: responde 503 y el poller se recupera solo.
-2. Cada 30 s (`poll_interval`) un hilo lee una fila: la más reciente de `GOLD.PIPELINE_RUNS` con `STATUS = 'SUCCESS'` (`ORDER BY FINISHED_AT DESC LIMIT 1`). El marcador se lee antes que los datos, así que una carga que llegue entre medias la recoge la siguiente vuelta.
+2. Cada 120 s (`poll_interval`) un hilo lee una fila: la más reciente de `GOLD.PIPELINE_RUNS` con `STATUS = 'SUCCESS'` (`ORDER BY FINISHED_AT DESC LIMIT 1`). El marcador se lee antes que los datos, así que una carga que llegue entre medias la recoge la siguiente vuelta.
 3. Si `loaded_at` cambió, carga las tablas enteras y construye un `Snapshot` nuevo. En `/v1/products/top` se usan sumas acumuladas por modelo y país: un periodo cualquiera son dos bisecciones y una resta.
 4. El `Snapshot` se sustituye de una vez; ninguna petición ve un estado a medias.
 
 ### Frescura
 
-El contrato exige datos nuevos como mucho 5 minutos después de un `run-day`. La cota real es **30 s de sondeo más lo que tarde en construirse el snapshot**. Con `python -m retail api` hay `min(4, nº de CPU)` procesos de uvicorn y cada uno tiene su propio snapshot y su propio poller; durante esa ventana dos peticiones consecutivas pueden ser atendidas por procesos con datos de cargas distintas. Cada poller hace una consulta ligera por sondeo y solo recarga las tablas cuando hay una ejecución nueva.
+El contrato exige datos nuevos como mucho 5 minutos después de un `run-day`. La cota real es **120 s de sondeo más lo que tarde en construirse el snapshot**. Con `python -m retail api` hay `min(4, nº de CPU)` procesos de uvicorn y cada uno tiene su propio snapshot y su propio poller; durante esa ventana dos peticiones consecutivas pueden ser atendidas por procesos con datos de cargas distintas. Cada poller hace una consulta ligera por sondeo y solo recarga las tablas cuando hay una ejecución nueva. El intervalo es de 120 s y no de 30 s por coste: cada sondeo abre una sesión, y con cinco procesos (cuatro de la API y el MCP) cada 30 s el warehouse, con `AUTO_SUSPEND = 60`, no llegaba a suspenderse nunca mientras el stack estuviera levantado. Con 120 s la cota de frescura sigue por debajo de los 5 minutos del contrato.
 
 ## Dashboard
 

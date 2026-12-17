@@ -27,7 +27,7 @@ class SnowflakeKpiReadModel(KpiReadModel):
         self._connect = connect
 
     def _query(self, sql: str) -> list[tuple[Any, ...]]:
-        # shortcut: one login per read (a poll every 30 s) instead of a pooled session that could go stale
+        # shortcut: one login per read (a poll every 120 s) instead of a pooled session that could go stale
         with closing(self._connect()) as connection, closing(connection.cursor()) as cursor:
             cursor.execute(sql)
             return cursor.fetchall()
