@@ -59,7 +59,9 @@ Un puerto y su adaptador, tal como están en el código:
 ```python
 class EventPublisher(ABC):
     @abstractmethod
-    def publish(self, topic: str, key: str, value: bytes, headers: Mapping[str, bytes] | None = None) -> None: ...
+    def publish(
+        self, topic: str, key: str, value: bytes, headers: Mapping[str, bytes] | None = None
+    ) -> None: ...
 ```
 
 `src/retail/infrastructure/kafka/producer.py`
