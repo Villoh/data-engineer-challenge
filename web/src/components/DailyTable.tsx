@@ -6,11 +6,11 @@ import { buttonClass, ScrollArea } from "./Panel";
 // Ten rows give a fortnight at a glance; the rest is one click away instead of a clipped scroll box.
 const COLLAPSED_ROWS = 10;
 
-const th = "whitespace-nowrap px-3 py-2.5 font-semibold";
+const th = "whitespace-nowrap px-2 py-2.5 font-semibold sm:px-3";
 // Tickets and units are dropped on narrow screens so sales and returns stay visible without scrolling.
 const secondary = "hidden text-right sm:table-cell";
 const dateCell = "text-left font-medium";
-const td = "whitespace-nowrap px-3 py-2.5";
+const td = "whitespace-nowrap px-2 py-2.5 sm:px-3";
 
 export function DailyTable({ days }: { days: CountryDay[] }) {
   const tableId = useId();

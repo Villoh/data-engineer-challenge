@@ -10,13 +10,18 @@ export function Skeleton({ className }: { className: string }) {
 
 // Skeletons copy the geometry of what they stand for (same grid, heights and row count), so the
 // content replaces them without moving the page.
-export function KpiGridSkeleton({ cards, layout }: { cards: number; layout: string }) {
+export function KpiGridSkeleton({ cards, layout, featuredFirst = false }: { cards: number; layout: string; featuredFirst?: boolean }) {
   return (
     <div className={layout}>
       {Array.from({ length: cards }, (_, i) => (
-        <div key={i} className="rounded-lg border border-line bg-sunken p-4 sm:p-5">
+        <div key={i} className="@container rounded-lg border border-line bg-sunken p-4 sm:p-5">
           <Skeleton className="h-4 w-20" />
-          <Skeleton className="mt-2.5 h-[clamp(1.5rem,1.2rem+1vw,2.1rem)] w-3/4" />
+          {/* Same font size and line height as the value it stands for. */}
+          <Skeleton
+            className={`mt-2.5 h-[1.25em] w-3/4 ${
+              featuredFirst && i === 0 ? "text-[clamp(1.25rem,9cqi,2.5rem)]" : "text-[clamp(1rem,11cqi,1.75rem)]"
+            }`}
+          />
           <Skeleton className="mt-1.5 h-4 w-28" />
         </div>
       ))}

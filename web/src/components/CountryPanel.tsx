@@ -12,13 +12,16 @@ import { ChartSkeleton, KpiGridSkeleton, QueryBoundary, Skeleton, TableSkeleton 
 
 type Totals = CountryDailyKpis["totals"];
 
-const KPI_GRID = "grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:first-child]:col-span-2";
+// Sales leads (full row, two columns on wide screens); on two columns the last card spans the row
+// so no card is left alone.
+const KPI_GRID =
+  "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-3 lg:[&>:first-child]:col-span-2 [&>:last-child]:col-span-2 sm:[&>:last-child]:col-span-1";
 const CHART_GRID = "grid gap-6 lg:grid-cols-2";
 
 function CountrySkeleton() {
   return (
     <div className="space-y-6">
-      <KpiGridSkeleton cards={4} layout={KPI_GRID} />
+      <KpiGridSkeleton cards={4} layout={KPI_GRID} featuredFirst />
       <div className={CHART_GRID}>
         <ChartSkeleton />
         <ChartSkeleton />

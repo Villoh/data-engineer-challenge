@@ -8,7 +8,7 @@ export function FreshnessBadge() {
     <QueryBoundary
       query={query}
       loadingLabel="Loading data freshness"
-      skeleton={<Skeleton className="h-11 w-72 rounded-full" />}
+      skeleton={<Skeleton className="h-11 w-[28rem] max-w-full rounded-full" />}
     >
       {({ last_business_date, loaded_at }) => (
         <div

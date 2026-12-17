@@ -65,7 +65,7 @@ export function KpiCard({ label, value, hint, series, featured, delta }: KpiCard
     <div
       role="group"
       aria-label={label}
-      className={`relative min-w-0 overflow-hidden rounded-lg border border-line bg-sunken p-4 sm:p-5 ${
+      className={`@container relative min-w-0 overflow-hidden rounded-lg border border-line bg-sunken p-4 sm:p-5 ${
         featured ? "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-accent" : ""
       }`}
     >
@@ -74,8 +74,9 @@ export function KpiCard({ label, value, hint, series, featured, delta }: KpiCard
         {label}
       </p>
       <p
-        className={`mt-2.5 leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] ${
-          featured ? "text-[clamp(1.6rem,1.1rem+1.8vw,2.5rem)]" : "text-[clamp(1.25rem,0.95rem+1vw,1.75rem)]"
+        // Sized by the card (container query units), so long amounts shrink instead of breaking mid-number.
+        className={`mt-2.5 leading-tight font-semibold tracking-tight whitespace-nowrap ${
+          featured ? "text-[clamp(1.25rem,9cqi,2.5rem)]" : "text-[clamp(1rem,11cqi,1.75rem)]"
         }`}
       >
         {value}

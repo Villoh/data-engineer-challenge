@@ -11,13 +11,13 @@ interface Props {
 }
 
 // A compact toolbar that stays in view while the panels it drives scroll under it. Not sticky on
-// short viewports (zoomed in, landscape phones), where it would cover most of the content.
+// phones or short viewports (zoomed in, landscape), where it would cover most of the content.
 export function Filters({ country, onCountry, range, onRange, rangeError }: Props) {
   return (
     <div
       role="group"
       aria-label="Filters"
-      className="top-3 z-20 rounded-xl border border-line bg-surface/92 p-3 shadow-raised backdrop-blur-md sm:px-4 [@media(min-height:40rem)]:sticky"
+      className="top-3 z-20 rounded-xl border border-line bg-surface/92 p-3 shadow-raised backdrop-blur-md sm:px-4 sm:[@media(min-height:40rem)]:sticky"
     >
       <div className="flex flex-wrap items-end gap-x-3 gap-y-3">
         <Field label="Country">
