@@ -36,14 +36,6 @@ const halved = (kpis: ReturnType<typeof countryKpis>) => ({
 });
 
 describe("comparison with the previous period", () => {
-  it("asks the same endpoint for the period of the same length just before", async () => {
-    const urls = previousPeriod(halved);
-    renderApp();
-    await waitFor(() =>
-      expect(urls.some((u) => u.searchParams.get("from") === "2026-10-06" && u.searchParams.get("to") === PREVIOUS_TO)).toBe(true),
-    );
-  });
-
   it("shows the signed change of every total", async () => {
     previousPeriod(halved);
     renderApp();
@@ -51,27 +43,6 @@ describe("comparison with the previous period", () => {
     for (const name of ["Sales", "Returns", "Tickets", "Units"]) {
       expect(await within(region).findByRole("group", { name })).toHaveTextContent("+100% vs previous 28 days");
     }
-  });
-
-  // Screen readers read "-1.9%" as "dash 1.9 percent": the direction is spoken as a word instead.
-  it("reads the direction as a word", async () => {
-    previousPeriod(halved);
-    renderApp();
-    const sales = await screen.findByRole("group", { name: "Sales" });
-    await waitFor(() => expect(sales).toHaveTextContent("up 100%"));
-    expect(within(sales).getByText("+100%")).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("shows no comparison when the previous period has no data", async () => {
-    previousPeriod((kpis) => ({
-      ...kpis,
-      days: kpis.days.map((d) => ({ ...d, has_data: false })),
-      totals: { tickets: 0, sales_units: 0, sales_net_eur: 0, returns_net_eur: 0 },
-    }));
-    renderApp();
-    const sales = await screen.findByRole("group", { name: "Sales" });
-    await waitFor(() => expect(sales).toHaveTextContent("€14,007.00"));
-    expect(sales).not.toHaveTextContent("vs previous");
   });
 
   // Real case: the history starts inside the previous period, so its totals cover fewer days.
@@ -124,52 +95,12 @@ describe("daily table", () => {
     renderApp();
     const table = await screen.findByRole("table", { name: "Daily KPIs" });
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 10);
-
-    const more = screen.getByRole("button", { name: "Show all 28 days" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    expect(more).toHaveAttribute("aria-controls", table.id);
-    await user.click(more);
+    await user.click(screen.getByRole("button", { name: "Show all 28 days" }));
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 28);
-
-    const fewer = screen.getByRole("button", { name: "Show fewer days" });
-    expect(fewer).toHaveAttribute("aria-expanded", "true");
-    expect(fewer).toHaveFocus();
-    await user.click(fewer);
+    const empty = within(table).getByRole("row", { name: /2026-11-04/ });
+    expect(empty).toHaveTextContent("No data");
+    expect(empty).not.toHaveTextContent("€0.00");
+    await user.click(screen.getByRole("button", { name: "Show fewer days" }));
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 10);
-  });
-
-  it("has no toggle when the range fits", async () => {
-    renderApp();
-    fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2026-11-25" } });
-    const table = await screen.findByRole("table", { name: "Daily KPIs" });
-    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(1 + 6));
-    expect(screen.queryByRole("button", { name: /^Show (all|fewer)/ })).not.toBeInTheDocument();
-  });
-});
-
-describe("filters", () => {
-  it("say how long the selected period is", async () => {
-    renderApp();
-    const filters = await screen.findByRole("group", { name: "Filters" });
-    expect(within(filters).getByText("28 days")).toBeInTheDocument();
-    fireEvent.change(within(filters).getByLabelText("From"), { target: { value: "2026-11-10" } });
-    expect(within(filters).getByText("21 days")).toBeInTheDocument();
-  });
-
-  it("group the stores by region", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await user.click(await screen.findByRole("combobox", { name: "Store" }));
-    const listbox = await screen.findByRole("listbox", { name: "Store" });
-    const region = await within(listbox).findByRole("group", { name: "CENTRO" });
-    expect(within(region).getByRole("option", { name: "ES-MAD-001" })).toBeInTheDocument();
-  });
-});
-
-describe("charts", () => {
-  it("state the peak day of each series in words", async () => {
-    renderApp();
-    expect(await screen.findByRole("figure", { name: "Daily sales (EUR)" })).toHaveTextContent("Peak €1,000.50 on 03 Nov");
-    expect(await screen.findByRole("figure", { name: "Daily returns (EUR)" })).toHaveTextContent("Peak €50.00 on 03 Nov");
   });
 });

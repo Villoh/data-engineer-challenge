@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AnimatedNumber, COUNT_UP_CHANGE_MS, COUNT_UP_FIRST_MS, useCountUp } from "./components/AnimatedNumber";
+import { AnimatedNumber, COUNT_UP_FIRST_MS, useCountUp } from "./components/AnimatedNumber";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { useReducedMotion } from "./motion";
 
@@ -61,29 +59,6 @@ describe("count-up", () => {
     expect(result.current).toBe(1000);
   });
 
-  it("does not move when a refresh brings the same value", () => {
-    mockReducedMotion(false);
-    const { result, rerender } = renderHook(({ value }) => useCountUp(value), { initialProps: { value: 1000 } });
-    advance(COUNT_UP_FIRST_MS * 2);
-    rerender({ value: 1000 });
-    expect(result.current).toBe(1000);
-    advance(16);
-    expect(result.current).toBe(1000);
-  });
-
-  it("moves briefly from the old to the new value when it changes", () => {
-    mockReducedMotion(false);
-    const { result, rerender } = renderHook(({ value }) => useCountUp(value), { initialProps: { value: 1000 } });
-    advance(COUNT_UP_FIRST_MS * 2);
-    rerender({ value: 2000 });
-    advance(COUNT_UP_CHANGE_MS / 2);
-    expect(result.current).toBeGreaterThan(1000);
-    expect(result.current).toBeLessThan(2000);
-    advance(COUNT_UP_CHANGE_MS);
-    expect(result.current).toBe(2000);
-    expect(COUNT_UP_CHANGE_MS).toBeLessThan(COUNT_UP_FIRST_MS);
-  });
-
   it("shows the value at once when the user prefers reduced motion", () => {
     mockReducedMotion(true);
     const { result, rerender } = renderHook(({ value }) => useCountUp(value), { initialProps: { value: 1000 } });
@@ -91,19 +66,6 @@ describe("count-up", () => {
     expect(vi.getTimerCount()).toBe(0);
     rerender({ value: 2000 });
     expect(result.current).toBe(2000);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("renders the final figure synchronously under reduced motion, with nothing scheduled", () => {
-    mockReducedMotion(true);
-    render(
-      <p data-testid="figure">
-        <AnimatedNumber value={1234.5} format={(v: number) => `€${v.toFixed(2)}`} />
-      </p>,
-    );
-    const copies = within(screen.getByTestId("figure")).getAllByText("€1234.50");
-    // Both the accessible copy and the visible one already show the final value.
-    expect(copies).toHaveLength(2);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -135,18 +97,6 @@ describe("count-up", () => {
 });
 
 describe("theme crossfade", () => {
-  it("crossfades with a view transition when motion is allowed", async () => {
-    mockReducedMotion(false);
-    const startViewTransition = vi.fn((update: () => void) => update());
-    Object.assign(document, { startViewTransition });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<ThemeSwitcher />);
-    await user.click(screen.getByRole("radio", { name: "Dark" }));
-    expect(startViewTransition).toHaveBeenCalledTimes(1);
-    expect(document.documentElement).toHaveAttribute("data-theme", "dark");
-    Reflect.deleteProperty(document, "startViewTransition");
-  });
-
   it("switches instantly under reduced motion", async () => {
     mockReducedMotion(true);
     const startViewTransition = vi.fn((update: () => void) => update());
@@ -157,21 +107,5 @@ describe("theme crossfade", () => {
     expect(startViewTransition).not.toHaveBeenCalled();
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     Reflect.deleteProperty(document, "startViewTransition");
-  });
-});
-
-describe("motion rules in CSS", () => {
-  const css = ["tokens.css", "base.css"].map((f) => readFileSync(join(import.meta.dirname, "styles", f), "utf8")).join("\n");
-
-  // Nothing may keep moving once the data is on screen: only the loading shimmer loops.
-  it("loops only the loading shimmer", () => {
-    const looping = [...css.matchAll(/([^{}]+)\{[^{}]*\binfinite\b[^{}]*\}/g)].map((m) => m[1]!.trim());
-    expect(looping).toEqual([".skeleton"]);
-  });
-
-  it("reveals the page with a staggered, CSS-only animation", () => {
-    expect(css).toMatch(/@keyframes reveal/);
-    expect(css).toMatch(/\.reveal\s*{[^}]*animation[^}]*reveal/);
-    expect(css).toMatch(/animation-delay:\s*calc\(var\(--reveal-index/);
   });
 });

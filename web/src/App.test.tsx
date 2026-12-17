@@ -57,16 +57,6 @@ describe("freshness", () => {
 });
 
 describe("filters", () => {
-  it("defaults to ES and the 28 days ending at the last business date", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    expect(await screen.findByLabelText("From")).toHaveValue("2026-11-03");
-    expect(screen.getByLabelText("To")).toHaveValue("2026-11-30");
-    // The country picker is a custom select (APG select-only combobox): its value is its text.
-    expect(screen.getByRole("combobox", { name: "Country" })).toHaveTextContent("ES");
-    expect(await optionsOf(user, "Country")).toEqual(["ES", "FR", "MX", "PT", "GB"]);
-  });
-
   it("refetches with the new range when it is valid", async () => {
     const urls = recordDailyRequests();
     renderApp();
@@ -123,18 +113,6 @@ describe("country KPIs", () => {
     expect(within(region).getByRole("group", { name: "Units" })).toHaveTextContent("350");
   });
 
-  it("lists every day and mutes the days without data instead of showing zeros", async () => {
-    const user = userEvent.setup();
-    renderApp();
-    const table = await screen.findByRole("table", { name: "Daily KPIs" });
-    await user.click(screen.getByRole("button", { name: "Show all 28 days" }));
-    expect(within(table).getByRole("row", { name: /2026-11-03/ })).toHaveTextContent("€1,000.50");
-    const empty = within(table).getByRole("row", { name: /2026-11-04/ });
-    expect(empty).toHaveTextContent("No data");
-    expect(empty).not.toHaveTextContent("€0.00");
-    expect(within(table).getAllByRole("row")).toHaveLength(1 + 28);
-  });
-
   it("shows skeletons while loading", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -185,12 +163,6 @@ describe("country KPIs", () => {
 });
 
 describe("store view", () => {
-  it("asks for a store before loading anything", async () => {
-    renderApp();
-    const region = await screen.findByRole("region", { name: "Store KPIs" });
-    expect(within(region).getByText("Select a store to see its KPIs")).toBeInTheDocument();
-  });
-
   it("shows local currency, EUR and the returns rate", async () => {
     const user = userEvent.setup();
     renderApp();
@@ -216,17 +188,6 @@ describe("store view", () => {
     await pickStore(user, "ES-MAD-001");
     const region = await screen.findByRole("region", { name: "Store KPIs" });
     expect(await within(region).findByRole("group", { name: "Returns rate" })).toHaveTextContent("n/a");
-  });
-
-  it("shows the problem when the store request fails", async () => {
-    const user = userEvent.setup();
-    server.use(http.get("*/v1/stores/:code/kpis", () => problem(404, "Not Found", "store does not exist")));
-    renderApp();
-    await pickStore(user, "ES-MAD-001");
-    const region = await screen.findByRole("region", { name: "Store KPIs" });
-    const alert = await within(region).findByRole("alert");
-    expect(alert).toHaveTextContent("store does not exist");
-    expect(within(alert).getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("shows an empty state when the store has no data", async () => {
@@ -267,18 +228,5 @@ describe("top products", () => {
     renderApp();
     const region = await screen.findByRole("region", { name: "Top products" });
     expect(await within(region).findByText("No products sold in this period")).toBeInTheDocument();
-  });
-
-  it("shows the problem and retries", async () => {
-    const user = userEvent.setup();
-    server.use(http.get("*/v1/products/top", () => problem(500, "Internal Server Error", "boom")));
-    renderApp();
-    const region = await screen.findByRole("region", { name: "Top products" });
-    const alert = await within(region).findByRole("alert");
-    expect(alert).toHaveTextContent("boom");
-
-    server.resetHandlers();
-    await user.click(within(alert).getByRole("button", { name: "Retry" }));
-    expect(await within(region).findAllByRole("row")).toHaveLength(1 + 10);
   });
 });

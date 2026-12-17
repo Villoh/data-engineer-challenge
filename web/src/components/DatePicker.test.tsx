@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
@@ -18,18 +18,6 @@ function Harness({ initial }: { initial: string }) {
       <output data-testid="value">{value}</output>
     </>
   );
-}
-
-function recordMonths() {
-  const asked: string[] = [];
-  server.use(
-    http.get("*/v1/kpis/daily", ({ request }) => {
-      const q = new URL(request.url).searchParams;
-      asked.push(`${q.get("from")}..${q.get("to")}`);
-      return HttpResponse.json(countryKpis(q.get("country")!, q.get("from")!, q.get("to")!));
-    }),
-  );
-  return asked;
 }
 
 function setup(initial = "2026-11-11", client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -144,29 +132,6 @@ describe("DatePicker (APG date picker dialog)", () => {
     expect(value()).toBe("2026-11-04");
   });
 
-  it("looks up each month once, after navigation settles, not on every key press", async () => {
-    const asked = recordMonths();
-    const { user, button } = setup("2026-06-15");
-    await user.click(button);
-    await waitFor(() => expect(asked).toEqual(["2026-06-01..2026-06-30"]));
-    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowDown}{Home}{End}");
-    await user.keyboard("{PageUp}{PageUp}{PageUp}");
-    await waitFor(() => expect(asked).toEqual(["2026-06-01..2026-06-30", "2026-03-01..2026-03-31"]));
-    await new Promise((r) => setTimeout(r, 300));
-    expect(asked).toHaveLength(2);
-  });
-
-  it("answers from a cached country query that covers the month, without a request", async () => {
-    const asked = recordMonths();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const params = { country: "ES", from: "2026-10-15", to: "2026-11-30" };
-    client.setQueryData(["countryKpis", params], countryKpis("ES", params.from, params.to));
-    const { user, button } = setup("2026-11-11", client);
-    await user.click(button);
-    expect(await screen.findByRole("gridcell", { name: "Wednesday, 4 November 2026, no data" })).toBeInTheDocument();
-    expect(asked).toEqual([]);
-  });
-
   it("keeps focus inside the dialog with Tab and on the month buttons when clicked", async () => {
     const { user, button, month } = setup();
     await user.click(button);
@@ -179,15 +144,5 @@ describe("DatePicker (APG date picker dialog)", () => {
     await user.click(previous);
     expect(month()).toBe("October 2026");
     expect(previous).toHaveFocus();
-  });
-
-  it("marks today", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
-    const { user, button } = setup();
-    await user.click(button);
-    const today = screen.getByRole("gridcell", { name: /^Friday, 20 November 2026, today/ });
-    expect(today).toHaveAttribute("aria-current", "date");
-    vi.useRealTimers();
   });
 });

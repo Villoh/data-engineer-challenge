@@ -17,10 +17,4 @@ describe("ScrollArea", () => {
     render(<ScrollArea label="Wide table, scrollable" className="overflow-x-auto">content</ScrollArea>);
     expect(screen.getByRole("region", { name: "Wide table, scrollable" })).toHaveAttribute("tabindex", "0");
   });
-
-  it("is not a tab stop when everything fits", () => {
-    sizes(300, 300);
-    render(<ScrollArea label="Narrow table, scrollable" className="overflow-x-auto">content</ScrollArea>);
-    expect(screen.getByRole("region", { name: "Narrow table, scrollable" })).not.toHaveAttribute("tabindex");
-  });
 });

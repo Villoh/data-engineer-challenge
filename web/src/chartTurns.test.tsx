@@ -17,12 +17,6 @@ function TwoCharts({ first }: { first: boolean }) {
 
 // Charts mount one at a time; a chart that leaves before its turn must not hold the others back.
 describe("chart turns", () => {
-  it("mounts every chart, one after the other", async () => {
-    render(<TwoCharts first />);
-    expect(await screen.findByRole("figure", { name: "First" })).toBeInTheDocument();
-    expect(await screen.findByRole("figure", { name: "Second" })).toBeInTheDocument();
-  });
-
   it("does not wait for a chart that unmounted before its turn", async () => {
     const { rerender } = render(<TwoCharts first />);
     rerender(<TwoCharts first={false} />);

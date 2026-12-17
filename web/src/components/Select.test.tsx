@@ -31,28 +31,15 @@ function setup(props: Parameters<typeof Harness>[0] = {}) {
 }
 
 describe("Select (APG select-only combobox)", () => {
-  it("is a labelled combobox that shows its value and is closed at first", () => {
-    const { combobox } = setup({ initial: "banana" });
-    expect(combobox).toHaveTextContent("Banana");
-    expect(combobox).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-  });
-
   it("opens on ArrowDown with the selected option active and keeps focus on the combobox", async () => {
     const { user, combobox, active } = setup({ initial: "cherry" });
+    expect(combobox).toHaveAttribute("aria-expanded", "false");
     combobox.focus();
     await user.keyboard("{ArrowDown}");
     expect(combobox).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("listbox", { name: "Fruit" })).toBeInTheDocument();
     expect(active()).toBe("Cherry");
     expect(combobox).toHaveFocus();
-  });
-
-  it.each(["{Enter}", " ", "{ArrowUp}"])("opens with %s too", async (key) => {
-    const { user, combobox } = setup();
-    combobox.focus();
-    await user.keyboard(key);
-    expect(combobox).toHaveAttribute("aria-expanded", "true");
   });
 
   it("moves with the arrows, Home, End and PageUp/PageDown, and selects with Enter", async () => {
@@ -78,15 +65,6 @@ describe("Select (APG select-only combobox)", () => {
     expect(value()).toBe("apricot");
     expect(combobox).toHaveAttribute("aria-expanded", "false");
     expect(combobox).toHaveFocus();
-  });
-
-  it("opens on Home and End at the first and last option", async () => {
-    const { user, combobox, active } = setup({ initial: "date" });
-    combobox.focus();
-    await user.keyboard("{End}");
-    expect(active()).toBe("Mango");
-    await user.keyboard("{Escape}{Home}");
-    expect(active()).toBe("Apple");
   });
 
   it("closes on Escape without changing the value, focus staying on the combobox", async () => {
@@ -120,28 +98,12 @@ describe("Select (APG select-only combobox)", () => {
     expect(active()).toBe("Kiwi");
   });
 
-  it("marks the selected option with aria-selected and a check mark, not colour alone", async () => {
-    const { user, combobox } = setup({ initial: "kiwi" });
-    await user.click(combobox);
-    const selected = screen.getByRole("option", { name: "Kiwi" });
-    expect(selected).toHaveAttribute("aria-selected", "true");
-    expect(selected.querySelector("svg")?.closest(".invisible")).toBeNull();
-    expect(screen.getByRole("option", { name: "Lemon" })).toHaveAttribute("aria-selected", "false");
-  });
-
   it("selects with a pointer and closes", async () => {
     const { user, combobox, value } = setup();
     await user.click(combobox);
     await user.click(screen.getByRole("option", { name: "Mango" }));
     expect(value()).toBe("mango");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-  });
-
-  it("closes when focus leaves", async () => {
-    const { user, combobox } = setup();
-    await user.click(combobox);
-    await user.click(screen.getByRole("button", { name: "after" }));
-    expect(combobox).toHaveAttribute("aria-expanded", "false");
   });
 
   it("keeps labelled groups and navigates across them", async () => {

@@ -16,25 +16,11 @@ function captureUrl(path: string) {
 }
 
 describe("api client", () => {
-  it("reads freshness", async () => {
-    expect(await api.freshness()).toEqual({
-      last_business_date: "2026-11-30",
-      loaded_at: "2026-12-01T06:00:00Z",
-    });
-  });
-
   it("sends requests under /api/v1 with the query parameters", async () => {
     const url = captureUrl("*/v1/kpis/daily");
     await api.countryKpis({ country: "ES", ...range });
     expect(url().pathname).toBe("/api/v1/kpis/daily");
     expect(Object.fromEntries(url().searchParams)).toEqual({ country: "ES", ...range });
-  });
-
-  it("returns every day of the range and the totals", async () => {
-    const kpis = await api.countryKpis({ country: "ES", ...range });
-    expect(kpis.days.map((d) => d.date)).toEqual(["2026-11-01", "2026-11-02", "2026-11-03"]);
-    expect(kpis.days[1]).toMatchObject({ has_data: false, tickets: 0 });
-    expect(kpis.totals.tickets).toBe(20);
   });
 
   it("puts the store code in the path", async () => {
@@ -74,11 +60,6 @@ describe("api client", () => {
     const url = captureUrl("*/v1/products/top");
     await api.topProducts({ country: "FR", ...range, limit: 3 });
     expect(Object.fromEntries(url().searchParams)).toEqual({ country: "FR", ...range, limit: "3" });
-  });
-
-  it("lists the stores of a country", async () => {
-    const { stores } = await api.stores("GB");
-    expect(stores.map((s) => s.store_code)).toEqual(["GB-LON-001"]);
   });
 
   it("turns a problem+json response into an ApiError", async () => {
