@@ -275,7 +275,8 @@ def test_an_idle_stream_still_polls_every_consumer_on_every_cycle(bus):
     assert catalog.polls >= 3
 
 
-def test_a_restart_before_the_commit_republishes_the_same_keys_with_the_same_values(bus):
+def test_a_restart_before_the_commit_does_not_publish_again_what_the_topic_already_holds(bus):
+    # The flush failed after the message had reached the topic: the replay finds the same value there.
     publish_ticket(bus, ticket_message("sale_float"))
     crashed = started(bus)
     bus.fail_flush = True
@@ -286,10 +287,28 @@ def test_a_restart_before_the_commit_republishes_the_same_keys_with_the_same_val
     restarted = started(bus)
     restarted.step()
 
-    messages = bus.messages(ENRICHED)
-    assert [m.key for m in messages] == [SALE_KEY.encode()] * 2
-    assert messages[0].value == messages[1].value
+    assert [m.key for m in bus.messages(ENRICHED)] == [SALE_KEY.encode()]
     assert pending(bus) == 0
+
+
+def test_an_older_version_redelivered_after_a_committed_correction_never_wins_after_a_restart(bus):
+    # The correction was settled and committed; the commit point fell between it and a redelivery of the
+    # first version. A restarted process must still know that the line is at version 2.
+    v1, v2 = ticket_messages("correction_v2")
+    service = started(bus)
+    publish_ticket(bus, v1)
+    service.step()
+    publish_ticket(bus, v2)
+    service.step()
+    publish_ticket(bus, v1)  # redelivered, older exported_at
+
+    restarted = started(bus)
+    assert len(bus.messages(ENRICHED)) == 2  # starting publishes nothing
+    restarted.step()
+
+    assert history(bus, "net_amount_local") == {
+        "MX-MEX-002-20261001-00053-1": [Decimal("619.91"), Decimal("688.79")]
+    }
 
 
 # --- the catalog is applied before the tickets ---

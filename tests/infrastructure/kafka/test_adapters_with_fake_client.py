@@ -203,12 +203,14 @@ class FakeProducer:
     undelivered_after_flush: int = 0
     full_queue_failures: int = 0
     polls: list[float] = field(default_factory=list)
+    headers: list = field(default_factory=list)
 
-    def produce(self, topic, key, value, on_delivery):
+    def produce(self, topic, key, value, on_delivery, headers=None):
         if self.full_queue_failures:
             self.full_queue_failures -= 1
             raise BufferError("queue full")
         self.produced.append((topic, key, value))
+        self.headers.append(headers)
         self.callbacks.append(on_delivery)
 
     def poll(self, timeout):
@@ -226,6 +228,12 @@ def test_publish_sends_the_key_as_utf8_and_the_value_untouched():
     producer = FakeProducer()
     KafkaEventPublisher(producer).publish("sales.enriched", "T-1-1", b'{"a":1}')
     assert producer.produced == [("sales.enriched", b"T-1-1", b'{"a":1}')]
+
+
+def test_publish_passes_the_headers_through():
+    producer = FakeProducer()
+    KafkaEventPublisher(producer).publish("sales.enriched", "T-1-1", b"{}", headers={"version": b"2"})
+    assert producer.headers == [{"version": b"2"}]
 
 
 def test_flush_raises_when_a_delivery_failed_and_the_next_flush_starts_clean():
