@@ -42,7 +42,7 @@ export function DatePicker({ label, value, onChange, max, country }: Props) {
           aria-describedby={`${id}hint`}
           autoComplete="off"
           spellCheck={false}
-          className="w-[7.25rem] min-w-0 bg-transparent ps-3 text-sm font-medium text-fg placeholder:text-muted focus-visible:outline-none"
+          className="h-11 w-[7.25rem] min-w-0 bg-transparent ps-3 text-sm font-medium text-fg placeholder:text-muted focus-visible:outline-none"
         />
         <button
           ref={button}
