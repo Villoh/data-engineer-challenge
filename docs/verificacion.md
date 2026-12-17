@@ -11,10 +11,10 @@ La suite es corta a propósito: cada test fija una regla del dominio, un caso su
 | Nivel | Dónde | Tests | Qué fija | Necesita |
 |---|---|---|---|---|
 | Unitarios | `tests/unit/` | 111 | Reglas de dominio puras: tickets, versiones, calendario, FX, SCD2, enriquecimiento, PII, reconcile | Nada |
-| Casos de uso | `tests/application/` | 108 | Ingesta, stream y reconcile con dobles en memoria | Nada |
-| Infraestructura | `tests/infrastructure/` | 64 | Adaptadores de Snowflake, Kafka, HTTP y dbt contra clientes falsos | Nada |
+| Casos de uso | `tests/application/` | 111 | Ingesta, stream y reconcile con dobles en memoria | Nada |
+| Infraestructura | `tests/infrastructure/` | 66 | Adaptadores de Snowflake, Kafka, HTTP y dbt contra clientes falsos | Nada |
 | Contrato | `tests/contract/` | 65 | Cada respuesta de la API valida contra `contracts/serving-api.yaml`. El mensaje de `sales.enriched` valida contra su JSON Schema en `tests/application/enrichment/test_message.py` | Nada |
-| Arquitectura y utilidades | `tests/test_*.py` | 45 | `lint-imports`, herencia de puertos, CLI, configuración, fixtures, hook de commits | Nada |
+| Arquitectura y utilidades | `tests/test_*.py` | 47 | `lint-imports`, herencia de puertos, CLI, configuración, fixtures, hook de commits | Nada |
 | Scripts | `tests/scripts/` | 23 | `scripts/e2e.sh` contra un origen falso y órdenes simuladas, y la prueba de equivalencia incremental | Nada |
 | dbt sin conexión | `dbt/project_tests/` | 15 | DDL contra bronze.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
 | Integración Snowflake | `tests/integration/snowflake/` | 7 | Cargador, idempotencia, 50.000 filas, `dbt run` en un esquema propio con sufijo aleatorio | Credenciales `SNOWFLAKE_*` |
