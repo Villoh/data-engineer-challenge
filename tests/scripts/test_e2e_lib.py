@@ -162,3 +162,9 @@ def test_a_settled_until_before_the_dataset_means_no_settled_day():
 def test_a_report_in_another_shape_is_an_error_not_a_zero():
     with pytest.raises(ValueError, match="report"):
         lib.settled_days("RESULT: OK\n", PERIOD[0])
+
+
+def test_a_report_with_tty_line_endings_is_still_read():
+    start = PERIOD[0]
+    text = format_report(empty_report(start + timedelta(days=3), 9)).replace("\n", "\r\n")
+    assert lib.settled_days(text, start) == 4
