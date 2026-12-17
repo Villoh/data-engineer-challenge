@@ -112,7 +112,7 @@ class EnrichmentService:
         self._apply_catalog()
 
     def step(self) -> None:
-        """One cycle. Offsets are committed only after the flush, and never while a line may still change."""
+        """One cycle. Offsets are committed after the flush, never past a line that may still change."""
         messages = self._tickets.poll(timeout_s=self._poll_timeout_s)
         # Tickets first, catalog second: the source flushes a catalog event before any ticket that
         # needs it, so a ticket read now always finds its catalog events once the topic is drained.
@@ -127,13 +127,14 @@ class EnrichmentService:
             self._observe_latency()
         self._flush_rejections()
         self._record_cycle(published=self.published > before)
-        # A line that is not committed past is recomputed by the replay after a restart.
         if self._unsettled or self._overflowed:
             logger.info("unsettled lines=%d as_of=%s", len(self._unsettled), self._reference.as_of)
             if waiting := self.waiting_for_product:
                 logger.warning("awaiting product in the catalog lines=%d", waiting)
-        else:
-            self._tickets.commit()
+        # The messages of lines that may still change stay uncommitted: a restart reads them again.
+        # An untracked line (the set overflowed) holds every commit until a restart replays it.
+        if not self._overflowed:
+            self._tickets.commit(keep=[item.source for item in self._unsettled.values()])
 
     def close(self) -> None:
         self._tickets.close()

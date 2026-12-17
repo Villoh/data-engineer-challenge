@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from confluent_kafka import Consumer, KafkaException, TopicPartition
@@ -26,14 +26,15 @@ class KafkaEventStream(EventStream):
     def __init__(self, consumer: Any, topics: Sequence[str]) -> None:
         self._consumer = consumer
         self._consumer.subscribe(list(topics))
-        self._uncommitted: dict[tuple[str, int], int] = {}  # (topic, partition) -> next offset to read
+        self._positions: dict[tuple[str, int], int] = {}  # (topic, partition) -> next offset to read
+        self._committed: dict[tuple[str, int], int] = {}
 
     def poll(self, max_messages: int = 500, timeout_s: float = 1.0) -> list[Message]:
         messages = []
         for raw in self._consumer.consume(max_messages, timeout_s):
             if raw.error() is not None:
                 raise KafkaException(raw.error())
-            self._uncommitted[(raw.topic(), raw.partition())] = raw.offset() + 1
+            self._positions[(raw.topic(), raw.partition())] = raw.offset() + 1
             headers = {name: value or b"" for name, value in raw.headers() or []}
             messages.append(
                 Message(
@@ -48,15 +49,19 @@ class KafkaEventStream(EventStream):
             )
         return messages
 
-    def commit(self) -> None:
-        if not self._uncommitted:
+    def commit(self, keep: Iterable[Message] = ()) -> None:
+        offsets = dict(self._positions)
+        for message in keep:
+            partition = (message.topic, message.partition)
+            offsets[partition] = min(offsets.get(partition, message.offset), message.offset)
+        changed = {p: o for p, o in offsets.items() if self._committed.get(p) != o}
+        if not changed:
             return
-        offsets = [
-            TopicPartition(topic, partition, offset)
-            for (topic, partition), offset in self._uncommitted.items()
-        ]
-        self._consumer.commit(offsets=offsets, asynchronous=False)
-        self._uncommitted.clear()
+        self._consumer.commit(
+            offsets=[TopicPartition(topic, partition, o) for (topic, partition), o in changed.items()],
+            asynchronous=False,
+        )
+        self._committed.update(changed)
 
     def caught_up(self) -> bool:
         assigned = self._consumer.assignment()
