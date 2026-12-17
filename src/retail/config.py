@@ -126,3 +126,24 @@ def _number[T: (int, float)](env: Mapping[str, str], name: str, default: str, ki
         return kind(raw)
     except ValueError:
         raise ConfigError(f"{name} must be a number, got {raw!r}") from None
+
+
+@dataclass(frozen=True, slots=True)
+class DbtSettings:
+    full_refresh: bool  # rebuild every incremental model from scratch (the escape hatch)
+    lookback_hours: int  # overlap re-read below the bronze watermark by the incremental silver models
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> DbtSettings:
+        env = os.environ if env is None else env
+        flag = (env.get("DBT_FULL_REFRESH") or "").strip().lower()
+        if flag not in _TRUE | _FALSE:
+            raise ConfigError(f"DBT_FULL_REFRESH must be 1/true/yes or 0/false/no, got {flag!r}")
+        hours = env.get("DBT_LOOKBACK_HOURS") or "6"
+        if not hours.isdigit():
+            raise ConfigError(f"DBT_LOOKBACK_HOURS must be a whole number of hours, got {hours!r}")
+        return cls(full_refresh=flag in _TRUE, lookback_hours=int(hours))
+
+
+_TRUE = {"1", "true", "yes"}
+_FALSE = {"", "0", "false", "no"}
