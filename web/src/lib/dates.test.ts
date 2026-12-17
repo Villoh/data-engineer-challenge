@@ -1,4 +1,4 @@
-import { defaultRange, isSettling, previousRange, rangeDays, validateRange } from "./dates";
+import { defaultRange, isSettling, openDraft, pickDay, previousRange, rangeDays, validateRange } from "./dates";
 
 describe("ranges", () => {
   it("defaults to the 28 days ending at the last business date, both included", () => {
@@ -33,5 +33,25 @@ describe("ranges", () => {
   it("is settling only when the range ends inside the last 6 days", () => {
     expect(isSettling({ from: "2026-11-01", to: "2026-11-25" }, "2026-11-30")).toBe(true);
     expect(isSettling({ from: "2026-11-01", to: "2026-11-24" }, "2026-11-30")).toBe(false);
+  });
+});
+
+describe("picking a range in the calendar", () => {
+  const max = "2026-11-30";
+
+  it("picks the start, then the end, swapping an earlier end, and restarts on the next pick", () => {
+    const started = pickDay(openDraft({ from: "2026-11-03", to: "2026-11-30" }, "start"), "2026-11-20", max);
+    expect(started).toEqual({ from: "2026-11-20", to: null, editing: "end" });
+    expect(pickDay(started!, "2026-11-25", max)).toEqual({ from: "2026-11-20", to: "2026-11-25", editing: "start" });
+    const swapped = pickDay(started!, "2026-11-02", max);
+    expect(swapped).toEqual({ from: "2026-11-02", to: "2026-11-20", editing: "start" });
+    expect(pickDay(swapped!, "2026-11-10", max)).toEqual({ from: "2026-11-10", to: null, editing: "end" });
+  });
+
+  it("moves only the end when opened from To, and refuses days after the data horizon", () => {
+    const draft = openDraft({ from: "2026-11-03", to: "2026-11-30" }, "end");
+    expect(pickDay(draft, "2026-11-10", max)).toEqual({ from: "2026-11-03", to: "2026-11-10", editing: "start" });
+    expect(pickDay(draft, "2026-12-01", max)).toBeNull();
+    expect(openDraft({ from: "2026-11-3", to: "2026-11-30" }, "end").editing).toBe("start");
   });
 });

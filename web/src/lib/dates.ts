@@ -37,3 +37,25 @@ export function validateRange({ from, to }: DateRange): string | null {
   if (rangeDays({ from, to }) > MAX_RANGE_DAYS) return `Range cannot exceed ${MAX_RANGE_DAYS} days`;
   return null;
 }
+
+export type Edge = "start" | "end";
+
+// The range being picked in the calendar; `to` is null while the end is pending.
+export interface RangeDraft {
+  from: string | null;
+  to: string | null;
+  editing: Edge;
+}
+
+// Opening from To with a valid range moves only the end; otherwise picking starts with the start.
+export const openDraft = (range: DateRange, edge: Edge): RangeDraft =>
+  validateRange(range) ? { from: null, to: null, editing: "start" } : { ...range, editing: edge };
+
+// One click or Enter on `day`: null for a day after the data horizon. Picking the start leaves the end
+// pending; picking the end completes the range (swapping the ends if it is earlier); the next pick restarts.
+export function pickDay(draft: RangeDraft, day: string, max: string): RangeDraft | null {
+  if (day > max) return null;
+  if (draft.editing === "start" || draft.from === null) return { from: day, to: null, editing: "end" };
+  const [from, to] = day < draft.from ? [day, draft.from] : [draft.from, day];
+  return { from, to, editing: "start" };
+}

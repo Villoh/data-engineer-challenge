@@ -36,12 +36,12 @@ const states: Record<string, { setup?: () => void; ready: () => Promise<unknown>
       return screen.findByRole("listbox", { name: "Country" });
     },
   },
-  "date picker open": {
+  "range calendar open": {
     ready: async () => {
       await screen.findByRole("group", { name: "Sales" });
-      await userEvent.setup().click(screen.getByRole("button", { name: "Choose From date" }));
+      await userEvent.setup().click(screen.getByRole("button", { name: "Choose end date" }));
       // Wait for the month's no-data marks too.
-      return screen.findByRole("gridcell", { name: "Wednesday, 4 November 2026, no data" });
+      return screen.findByRole("gridcell", { name: "Wednesday, 4 November 2026, in range, no data" });
     },
   },
   "panel errors": {

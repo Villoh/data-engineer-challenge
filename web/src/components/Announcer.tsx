@@ -32,6 +32,8 @@ export function AnnouncerProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export const useAnnounce = () => useContext(AnnounceContext);
+
 interface Watched {
   data: unknown;
   isError: boolean;

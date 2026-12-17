@@ -12,10 +12,11 @@ describe("theme", () => {
   it.each([
     ["light", 1],
     ["dark", 2],
-  ] as const)("body text on the page is readable in the %s theme", (_name, side) => {
+  ] as const)("body text on the page and day numbers on the date-range band are readable in the %s theme", (_name, side) => {
     const colour = (token: string) =>
       new RegExp(`--color-${token}:\\s*light-dark\\(\\s*(#[0-9a-f]{6})\\s*,\\s*(#[0-9a-f]{6})\\s*\\)`, "i").exec(tokensCss)![side]!;
     expect(contrast(colour("fg"), colour("page"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colour("fg"), colour("accent-soft"))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("turns animation off for users who prefer reduced motion", () => {

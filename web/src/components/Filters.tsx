@@ -1,6 +1,6 @@
 import { COUNTRIES, type Country, type DateRange } from "../api/client";
 import { rangeDays } from "../lib/dates";
-import { DatePicker } from "./DatePicker";
+import { DateRangePicker } from "./DateRangePicker";
 import { Chip } from "./Panel";
 import { Select } from "./Select";
 
@@ -16,7 +16,7 @@ interface Props {
 // A compact toolbar that stays in view while the panels it drives scroll under it. Not sticky on
 // phones or short viewports (zoomed in, landscape), where it would cover most of the content. The blur
 // only comes with stickiness: backdrop-filter makes a containing block for fixed children, which would
-// trap the date picker's bottom sheet inside the toolbar on phones.
+// trap the calendar's bottom sheet inside the toolbar on phones.
 export function Filters({ country, onCountry, range, onRange, rangeError, lastBusinessDate }: Props) {
   return (
     <div
@@ -32,20 +32,7 @@ export function Filters({ country, onCountry, range, onRange, rangeError, lastBu
           options={COUNTRIES.map((c) => ({ value: c, label: c }))}
           className="w-24"
         />
-        <DatePicker
-          label="From"
-          value={range.from}
-          onChange={(from) => onRange({ ...range, from })}
-          max={lastBusinessDate}
-          country={country}
-        />
-        <DatePicker
-          label="To"
-          value={range.to}
-          onChange={(to) => onRange({ ...range, to })}
-          max={lastBusinessDate}
-          country={country}
-        />
+        <DateRangePicker range={range} onRange={onRange} max={lastBusinessDate} country={country} />
         {!rangeError && (
           <p className="flex min-h-11 items-center gap-2 text-xs font-semibold tracking-[0.04em] text-muted sm:ms-auto">
             Period <Chip tone="accent">{rangeDays(range)} days</Chip>

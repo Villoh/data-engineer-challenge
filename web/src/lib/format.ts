@@ -30,5 +30,8 @@ export function conversionNote(target: string, storeCurrencies: string[]): strin
 const LONG_DATE = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 export const formatLongDate = (date: string) => LONG_DATE.format(new Date(date));
 
+const DATE = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const formatDate = (date: string) => DATE.format(new Date(date));
+
 const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric", timeZone: "UTC" });
 export const formatMonth = (date: string) => MONTH.format(new Date(date));
