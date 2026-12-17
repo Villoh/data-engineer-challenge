@@ -75,7 +75,10 @@ def _version_of(headers: Mapping[str, bytes]) -> Version:
 
 
 def _line_key(key: bytes) -> LineKey | None:
-    ticket_id, _, line_no = key.decode().rpartition("-")
+    try:
+        ticket_id, _, line_no = key.decode("ascii").rpartition("-")
+    except UnicodeDecodeError:
+        return None  # not one of ours: restoring state skips what it cannot read
     return (ticket_id, int(line_no)) if ticket_id and line_no.isdigit() else None
 
 
