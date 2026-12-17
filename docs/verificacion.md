@@ -4,14 +4,14 @@ Cómo se comprueba que el resultado es correcto, cómo reproducirlo y qué núme
 
 ## Tests por nivel
 
-Recuento con `uv run pytest --collect-only -q` en esta rama: **442 tests** se ejecutan por defecto y 18 se omiten (los marcados `snowflake`, `kafka` o `mcp_http`). Pasan en unos 22 s en el host.
+Recuento con `uv run pytest --collect-only -q` en esta rama: **443 tests** se ejecutan por defecto y 18 se omiten (los marcados `snowflake`, `kafka` o `mcp_http`). Pasan en unos 22 s en el host.
 
 La suite es corta a propósito: cada test fija una regla del dominio, un caso sucio del dato, un contrato o un fallo real que se encontró con datos reales. No se cuenta por cantidad: la cobertura de líneas y ramas de `src/retail` es del 96,6 %, y la prueba fuerte es `make reconcile`, que compara la vista, el topic y los totales de control.
 
 | Nivel | Dónde | Tests | Qué fija | Necesita |
 |---|---|---|---|---|
 | Unitarios | `tests/unit/` | 111 | Reglas de dominio puras: tickets, versiones, calendario, FX, SCD2, enriquecimiento, PII, reconcile | Nada |
-| Casos de uso | `tests/application/` | 115 | Ingesta, stream y reconcile con dobles en memoria | Nada |
+| Casos de uso | `tests/application/` | 116 | Ingesta, stream y reconcile con dobles en memoria | Nada |
 | Infraestructura | `tests/infrastructure/` | 66 | Adaptadores de Snowflake, Kafka, HTTP y dbt contra clientes falsos | Nada |
 | Contrato | `tests/contract/` | 65 | Cada respuesta de la API valida contra `contracts/serving-api.yaml`. El mensaje de `sales.enriched` valida contra su JSON Schema en `tests/application/enrichment/test_message.py` | Nada |
 | Arquitectura y utilidades | `tests/test_*.py` | 47 | `lint-imports`, herencia de puertos, CLI, configuración, fixtures, hook de commits | Nada |
@@ -23,7 +23,7 @@ La suite es corta a propósito: cada test fija una regla del dominio, un caso su
 | dbt contra Snowflake | `dbt/` | 52 unitarios y 83 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
 | Dashboard | `web/src/` | 117 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
 
-La suma de los niveles que se ejecutan por defecto es 438; con los 18 de integración, 456. Los 117 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
+La suma de los niveles que se ejecutan por defecto es 443; con los 18 de integración, 461. Los 117 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
 
 ```bash
 make test                                   # en contenedor: pytest -q && lint-imports
@@ -101,7 +101,7 @@ Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simul
 | `make reconcile` | **OK**: vista y topic idénticos (338.413 líneas del TPV nuevo, 0 diferencias de campo) y gold igual a los totales de control en los 42 días |
 | API frente a totales de control | Devuelve exactamente los totales de una tienda y de un país; los errores son `application/problem+json` |
 | `make selfcheck` | 14/14 |
-| Tests de Python | 438 por defecto |
+| Tests de Python | 443 por defecto |
 | Tests del dashboard | 117 |
 | Tests de dbt contra Snowflake | 135 (52 unitarios y 83 de datos) |
 | k6, 840.000 filas sintéticas, 4 workers | p95 79 ms, 0 % de errores |

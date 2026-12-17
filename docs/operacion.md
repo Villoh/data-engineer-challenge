@@ -102,7 +102,7 @@ done
 make reconcile
 ```
 
-Mover el reloj publica en Kafka lo que pasa a estar ocurrido; el `stream` lo enriquece en segundos y `run-day` lo integra en bronze. La API sirve los datos nuevos como mucho 30 s después de que termine `run-day` ([api-y-dashboard.md](api-y-dashboard.md#frescura)); el dashboard no se refresca solo: recarga la página.
+Mover el reloj publica en Kafka lo que pasa a estar ocurrido; el `stream` lo enriquece en segundos y `run-day` lo integra en bronze. La API sirve los datos nuevos como mucho unos 2 minutos después de que termine `run-day` ([api-y-dashboard.md](api-y-dashboard.md#frescura)); el dashboard consulta la frescura cada 30 s con la pestaña visible y recarga los datos solo cuando cambia.
 
 ## Duraciones
 
@@ -110,7 +110,7 @@ Mover el reloj publica en Kafka lo que pasa a estar ocurrido; el `stream` lo enr
 |---|---|---|
 | Reconstrucción de silver y gold en cada `run-day`, con 490k líneas | ~40 s | README |
 | Carga de 50.000 filas a bronze con *array binding* | 5 s (40 s con valores en línea) | commit `3a3ef20` |
-| `uv run pytest` (442 tests) | ~22 s | medido en esta rama |
+| `uv run pytest` (443 tests) | ~22 s | medido en esta rama |
 | `make dev-test` (pytest, import-linter, ruff) | 12,5 s | medido en esta rama |
 | `make load-test` | 85 s: 15 s de calentamiento y 70 s de carga | `platform/k6/test.js` |
 | Ciclo del stream en reposo | hasta ~1 s (`poll` de 1 s); consulta el reloj del origen cada 5 s | `service.py`, `reference.py` |
