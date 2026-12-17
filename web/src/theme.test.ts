@@ -41,6 +41,8 @@ const graphicPairs = [
   ["ok", "surface"],
   ["border-strong", "surface"],
   ["border-strong", "page"],
+  // Hatch lines of the no-data band, against the band itself.
+  ["border-strong", "sunken"],
   ["focus", "page"],
   ["focus", "surface"],
   ["focus", "sunken"],
