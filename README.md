@@ -113,10 +113,27 @@ Lo que figuraba como "con más tiempo" está hecho:
 
 ## Uso de IA
 
-El proyecto se ha construido con asistentes de IA de principio a fin y esto es parte del método, no un detalle: un agente "lead" (diseño, contratos, revisión, integración y las pruebas contra Snowflake) y seis agentes por módulo (`domain`, `dbt`, `ingest`, `stream`, `api`, `web`) coordinados con herdr-core, cada uno en su `git worktree`. Los puertos y los modelos de dominio los publica el lead; el resto de agentes trabaja con TDD y puerta de revisión. Cada commit lleva los trailers `Task:` y `Agent:` (`git log --format='%h %s %(trailers:key=Agent,valueonly)'`). Convenciones en [`AGENTS.md`](AGENTS.md), plan y decisiones en [`docs/referencia/plan.md`](docs/referencia/plan.md).
+He trabajado con asistentes de IA a lo largo de todo el proyecto, con un reparto de papeles claro:
 
-Documentación técnica adicional: [`docs/referencia/bronze.md`](docs/referencia/bronze.md), [`docs/referencia/gold.md`](docs/referencia/gold.md), [`docs/referencia/dbt.md`](docs/referencia/dbt.md).
+- **Yo decidí** el diseño, la arquitectura (capas con interfaces explícitas), las convenciones y qué se hacía y qué no, y revisé y validé el resultado.
+- **Un agente "lead"** se encargó de los contratos, la revisión, la integración y las pruebas contra Snowflake.
+- **Agentes por módulo** (`domain`, `dbt`, `ingest`, `stream`, `api`, `web`, y después `mcp`, `ops` y `web-ui`) trabajaron en paralelo, cada uno en su `git worktree`, coordinados con herdr-core.
+
+Las reglas del trabajo están escritas en [`AGENTS.md`](AGENTS.md): TDD con revisión previa (en la web, solo para el comportamiento), commits convencionales y propiedad de cada carpeta. Cada commit lleva los trailers `Task:` y `Agent:`, así que se puede ver quién hizo qué (`git log --format='%h %s %(trailers:key=Agent,valueonly)'`). El plan y sus decisiones están en [`docs/referencia/plan.md`](docs/referencia/plan.md).
 
 ## Documentación
 
-Índice en [`docs/README.md`](docs/README.md): [operación](docs/operacion.md), [arquitectura](docs/arquitectura.md), [modelo de datos](docs/modelo-de-datos.md), [verificación](docs/verificacion.md) y [API y dashboard](docs/api-y-dashboard.md).
+Índice completo en [`docs/README.md`](docs/README.md).
+
+| Documento | Contenido |
+|---|---|
+| [operacion.md](docs/operacion.md) | Requisitos, variables de entorno, cada objetivo de `make` y fallos frecuentes |
+| [arquitectura.md](docs/arquitectura.md) | Capas, regla de dependencias, puertos y contenedores |
+| [modelo-de-datos.md](docs/modelo-de-datos.md) | Bronze, silver, gold y `V_SALES_LINES` columna a columna |
+| [verificacion.md](docs/verificacion.md) | Tests por nivel, `make reconcile` y resultados medidos |
+| [api-y-dashboard.md](docs/api-y-dashboard.md) | Endpoints, errores, recarga y vistas del dashboard |
+| [mcp.md](docs/mcp.md) | Servidor MCP: herramientas, paridad con la API y seguridad |
+| [ci-e2e.md](docs/ci-e2e.md) | Jobs de CI y prueba de extremo a extremo |
+| [incrementalidad.md](docs/incrementalidad.md) | dbt incremental: diseño, prueba de equivalencia y medidas |
+| [dashboard-diseno.md](docs/dashboard-diseno.md) | Sistema de diseño, accesibilidad y movimiento del dashboard |
+| [referencia/](docs/referencia/) | Contratos internos (`bronze.md`, `gold.md`, `dbt.md`) y el plan histórico (`plan.md`) |
