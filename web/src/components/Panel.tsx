@@ -42,9 +42,9 @@ export type Series = "primary" | "secondary";
 
 export function SeriesMark({ series }: { series: Series }) {
   return series === "primary" ? (
-    <span aria-hidden className="h-0.5 w-3.5 shrink-0 rounded-full bg-accent" />
+    <span aria-hidden className="h-0.5 w-3.5 shrink-0 rounded-full bg-accent forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]" />
   ) : (
-    <span aria-hidden className="size-2.5 shrink-0 rounded-[2px] bg-series-2" />
+    <span aria-hidden className="size-2.5 shrink-0 rounded-[2px] bg-series-2 forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]" />
   );
 }
 
@@ -73,7 +73,7 @@ export function KpiCard({ label, value, hint, series, featured, delta }: KpiCard
       role="group"
       aria-label={label}
       className={`@container relative min-w-0 overflow-hidden rounded-lg border border-line bg-sunken p-4 sm:p-5 ${
-        featured ? "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-accent" : ""
+        featured ? "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-accent forced-colors:before:bg-[CanvasText] forced-colors:before:[forced-color-adjust:none]" : ""
       }`}
     >
       <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted uppercase">

@@ -86,6 +86,73 @@
   animation-timing-function: var(--ease-in-out);
 }
 
+/* More contrast on request: muted text and hairlines step towards the foreground, the focus ring
+   thickens and the translucent toolbar becomes solid. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-muted: light-dark(#3f3a33, #d9d3c9);
+    --color-line: light-dark(#8c8475, #8a8276);
+    --color-border-strong: light-dark(#5e574c, #b0a89b);
+  }
+
+  :focus-visible,
+  input[type="date"]:focus-within {
+    outline-width: 3px;
+  }
+
+  [role="group"][aria-label="Filters"] {
+    background: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
+
+/* Windows High Contrast and other forced palettes: backgrounds become Canvas, so anything drawn with a
+   background or an SVG colour is mapped to a system colour. */
+@media (forced-colors: active) {
+  .skeleton {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px dashed GrayText;
+  }
+
+  fieldset label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .recharts-area-curve {
+    stroke: Highlight;
+  }
+
+  .recharts-area-area {
+    fill: none;
+  }
+
+  .recharts-bar-rectangle path,
+  .recharts-reference-dot-dot {
+    fill: CanvasText;
+  }
+
+  .recharts-cartesian-axis-tick-value {
+    fill: CanvasText;
+  }
+
+  .recharts-label {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+
+  .recharts-cartesian-grid line,
+  pattern line {
+    stroke: GrayText;
+  }
+
+  pattern rect {
+    fill: Canvas;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -79,7 +79,7 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
                         {/* Share of the best seller; the figure above carries the value. */}
                         <div aria-hidden className="ms-auto mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-sunken">
                           <div
-                            className="h-full rounded-full bg-accent"
+                            className="h-full rounded-full bg-accent forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]"
                             style={{ width: `${best > 0 ? (p.sales_net_eur / best) * 100 : 0}%` }}
                           />
                         </div>

@@ -17,7 +17,7 @@ export function FreshnessBadge() {
           className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-full border border-line bg-surface px-4 py-1.5 text-sm shadow-card"
         >
           <span className="flex items-center gap-2 font-medium">
-            <span aria-hidden className="size-2.5 rounded-full bg-ok" />
+            <span aria-hidden className="size-2.5 rounded-full bg-ok forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]" />
             <span>Data up to {last_business_date}</span>
           </span>
           <span className="text-muted">Loaded {formatLoadedAt(loaded_at)}</span>
