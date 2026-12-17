@@ -7,6 +7,7 @@ adapter then cannot take the job down with it. Credentials reach dbt through the
 
 from __future__ import annotations
 
+import json
 import logging
 import subprocess
 import tempfile
@@ -33,8 +34,17 @@ def _subprocess_run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
 
 
 class DbtTransformer(Transformer):
-    def __init__(self, project_dir: Path = DEFAULT_PROJECT_DIR, *, run: Run = _subprocess_run) -> None:
+    def __init__(
+        self,
+        project_dir: Path = DEFAULT_PROJECT_DIR,
+        *,
+        run: Run = _subprocess_run,
+        full_refresh: bool = False,
+        lookback_hours: int = 6,
+    ) -> None:
         self.project_dir = project_dir
+        self.full_refresh = full_refresh
+        self._lookback_hours = lookback_hours
         self._run = run
 
     def build(self) -> None:
@@ -52,7 +62,11 @@ class DbtTransformer(Transformer):
                 f"{scratch}/target",
                 "--log-path",
                 f"{scratch}/logs",
+                "--vars",
+                json.dumps({"incremental_lookback_hours": self._lookback_hours}),
             ]
+            if self.full_refresh:
+                argv.append("--full-refresh")
             try:
                 result = self._run(argv)
             except FileNotFoundError as error:

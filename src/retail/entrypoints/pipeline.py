@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from retail.application.ingest.pipeline import backfill, deploy, run_day
-from retail.config import ConfigError, KafkaSettings, SnowflakeSettings, SourceSettings
+from retail.config import ConfigError, DbtSettings, KafkaSettings, SnowflakeSettings, SourceSettings
 from retail.ports.events import EventStream
 from retail.ports.source import SourceClient, SourceError
 from retail.ports.warehouse import Transformer, WarehouseWriter
@@ -27,6 +27,8 @@ class Wiring:
     stream: Callable[[], EventStream]
     warehouse: Callable[[], WarehouseWriter]
     transformer: Callable[[], Transformer]
+    # deploy always rebuilds from scratch; None means the same transformer as the other commands.
+    deploy_transformer: Callable[[], Transformer] | None = None
 
 
 def run(args: argparse.Namespace, *, wiring: Wiring | None = None) -> int:
@@ -51,7 +53,7 @@ def _execute(args: argparse.Namespace, wiring: Wiring) -> None:
     warehouse = wiring.warehouse()
     try:
         if args.command == "deploy":
-            deploy(warehouse, wiring.transformer())
+            deploy(warehouse, (wiring.deploy_transformer or wiring.transformer)())
             return
         common = {"source": wiring.source(), "warehouse": warehouse, "transformer": wiring.transformer()}
         stream = wiring.stream()
@@ -86,6 +88,12 @@ def _wiring_from_env() -> Wiring:
     def transformer() -> Transformer:
         from retail.infrastructure.dbt import DbtTransformer
 
-        return DbtTransformer()
+        settings = DbtSettings.from_env()
+        return DbtTransformer(full_refresh=settings.full_refresh, lookback_hours=settings.lookback_hours)
 
-    return Wiring(source, stream, warehouse, transformer)
+    def deploy_transformer() -> Transformer:
+        from retail.infrastructure.dbt import DbtTransformer
+
+        return DbtTransformer(full_refresh=True, lookback_hours=DbtSettings.from_env().lookback_hours)
+
+    return Wiring(source, stream, warehouse, transformer, deploy_transformer)
