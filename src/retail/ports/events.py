@@ -48,9 +48,21 @@ class EventStream(ABC):
 
 class EventPublisher(ABC):
     @abstractmethod
-    def publish(self, topic: str, key: str, value: bytes) -> None: ...
+    def publish(
+        self, topic: str, key: str, value: bytes, headers: Mapping[str, bytes] | None = None
+    ) -> None: ...
 
     @abstractmethod
     def flush(self, timeout_s: float = 30.0) -> None:
         """Wait for delivery. Raises PublishError if anything was not delivered."""
+        ...
+
+
+class TopicReader(ABC):
+    """Reads a whole topic outside any consumer group: nothing is assigned by a group or committed."""
+
+    @abstractmethod
+    def read_to_end(self, topic: str) -> Iterable[Message]:
+        """Every message of `topic` from the beginning up to the end offsets taken when the call starts,
+        in offset order within each partition. Nothing if the topic does not exist."""
         ...
