@@ -19,7 +19,9 @@ from retail.domain.models import EnrichedLine, Rejection, RejectReason, TicketLi
 from retail.domain.products import parse_catalog_change
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
+from retail.ports import metrics as m
 from retail.ports.events import EventPublisher, EventStream, Message, PublishError
+from retail.ports.metrics import Metrics, NoOpMetrics
 from retail.ports.rejections import RejectionSink
 
 logger = logging.getLogger(__name__)
@@ -37,6 +39,7 @@ class _Unsettled:
 
     line: TicketLine
     source: Message  # kept to publish the original payload if the rejection turns out to be final
+    since: datetime  # when the line was first seen: the age of a pending line
     last: EnrichedLine | Rejection | None = None
 
 
@@ -46,6 +49,11 @@ def _ref(message: Message) -> str:
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+# Reasons a line can wait for: reference data that may still arrive.
+_PENDING_REASONS = (RejectReason.UNKNOWN_PRODUCT, RejectReason.UNKNOWN_STORE, RejectReason.NO_FX_RATE)
+_CAUGHT_UP_EVERY_S = 5.0  # asking the broker for watermarks is a round trip: not on every cycle
 
 
 class EnrichmentService:
@@ -61,6 +69,8 @@ class EnrichmentService:
         max_unsettled: int = 100_000,
         rejections: RejectionSink | None = None,
         clock: Callable[[], datetime] = _utcnow,
+        metrics: Metrics | None = None,
+        summary_every_s: float = 30.0,
     ) -> None:
         self._tickets, self._catalog, self._publisher, self._reference = (
             tickets,
@@ -81,6 +91,14 @@ class EnrichmentService:
         self.rejected: Counter[RejectReason] = Counter()
         self.rejects_published = 0
         self.reject_publish_failures = 0
+        self._metrics = metrics or NoOpMetrics()
+        self._summary_every_s, self._last_summary = summary_every_s, clock()
+        self._awaiting_ack: list[int] = []  # input timestamps (ms) of the first publications of this cycle
+        self._last_publish: datetime | None = None
+        self._caught_up: tuple[datetime, bool] | None = None
+        self._pending: Counter[RejectReason] = Counter()
+        self._over_limit = 0
+        self._latency_max_s = 0.0
 
     @property
     def waiting_for_product(self) -> int:
@@ -106,7 +124,9 @@ class EnrichmentService:
         self._process(messages)
         if self.published > before:
             self._publisher.flush()
+            self._observe_latency()
         self._flush_rejections()
+        self._record_cycle(published=self.published > before)
         # A line that is not committed past is recomputed by the replay after a restart.
         if self._unsettled or self._overflowed:
             logger.info("unsettled lines=%d as_of=%s", len(self._unsettled), self._reference.as_of)
@@ -142,6 +162,7 @@ class EnrichmentService:
                 continue
             for line in parsed:
                 refs[line] = message
+        now = self._clock()
         for line in latest_versions(refs):
             key = (line.ticket_id, line.line_no)
             handled = self._versions.get(key)
@@ -149,7 +170,7 @@ class EnrichmentService:
                 continue  # a redelivery or an older version than the one we already handled
             self._versions[key] = (line.version, line.exported_at)
             self._unsettled.pop(key, None)
-            item = _Unsettled(line, refs[line])
+            item = _Unsettled(line, refs[line], now)
             if self._evaluate(item):
                 self._keep(item)
 
@@ -169,7 +190,9 @@ class EnrichmentService:
                 self._reject(result, item.source)
                 return False
         elif result != item.last:
-            self._publish(result)
+            # A line that goes from nothing (or from a rejection) to enriched is a first publication;
+            # a correction caused by new reference data is not a new input-to-output latency.
+            self._publish(result, first=item.last is None or isinstance(item.last, Rejection), item=item)
         item.last = result
         return isinstance(result, Rejection) or not self._is_settled(item.line)
 
@@ -185,12 +208,72 @@ class EnrichmentService:
         """Reference data exists for days before as_of; a business date is within a day of the UTC date."""
         return line.event_ts.date() + timedelta(days=1) < self._reference.as_of
 
-    def _publish(self, line: EnrichedLine) -> None:
+    def _publish(self, line: EnrichedLine, *, first: bool, item: _Unsettled) -> None:
         self._publisher.publish(self._topic, line.key, encode_enriched(line))
         self.published += 1
+        self._metrics.inc(m.STREAM_ENRICHED)
+        if first and item.source.timestamp_ms > 0:
+            self._awaiting_ack.append(item.source.timestamp_ms)
+
+    def _observe_latency(self) -> None:
+        """The flush returned: everything published this cycle is acked, so now is the ack time."""
+        acked_at = self._clock().timestamp()
+        for timestamp_ms in self._awaiting_ack:
+            latency = acked_at - timestamp_ms / 1000
+            self._metrics.observe(m.STREAM_PUBLISH_LATENCY, latency)
+            self._latency_max_s = max(self._latency_max_s, latency)
+            if latency > m.PUBLISH_LIMIT_S:
+                self._over_limit += 1
+                self._metrics.inc(m.STREAM_PUBLISH_OVER_LIMIT)
+        self._awaiting_ack.clear()
+
+    def _record_cycle(self, *, published: bool) -> None:
+        now = self._clock()
+        self._pending = Counter(
+            item.last.reason
+            for item in self._unsettled.values()
+            if isinstance(item.last, Rejection) and item.last.reason in _PENDING_REASONS
+        )
+        oldest = max(
+            (now - item.since for item in self._unsettled.values() if isinstance(item.last, Rejection)),
+            default=timedelta(0),
+        )
+        if published:
+            self._last_publish = now
+            self._metrics.set_gauge(m.STREAM_LAST_PUBLISH_TS, now.timestamp())
+        self._metrics.set_gauge(m.STREAM_LAST_STEP_TS, now.timestamp())
+        self._metrics.set_gauge(m.STREAM_UNSETTLED_LINES, len(self._unsettled))
+        for reason in _PENDING_REASONS:
+            self._metrics.set_gauge(m.STREAM_PENDING_LINES, self._pending[reason], reason=reason.value)
+        self._metrics.set_gauge(m.STREAM_PENDING_OLDEST_AGE, oldest.total_seconds())
+        if self._caught_up is None or (now - self._caught_up[0]).total_seconds() >= _CAUGHT_UP_EVERY_S:
+            self._caught_up = (now, self._tickets.caught_up())
+            self._metrics.set_gauge(m.STREAM_CAUGHT_UP, float(self._caught_up[1]))
+        if self._summary_every_s > 0 and (now - self._last_summary).total_seconds() >= self._summary_every_s:
+            self._log_summary(now, oldest)
+
+    def _log_summary(self, now: datetime, oldest: timedelta) -> None:
+        self._last_summary = now
+        age = f"{(now - self._last_publish).total_seconds():.0f}" if self._last_publish else "never"
+        logger.info(
+            "summary enriched=%d rejected=%d pending=%d unsettled=%d pending_oldest_s=%.0f "
+            "last_publish_age_s=%s latency_max_s=%.1f over_limit=%d reject_failures=%d caught_up=%d",
+            self.published,
+            sum(self.rejected.values()),
+            sum(self._pending.values()),
+            len(self._unsettled),
+            oldest.total_seconds(),
+            age,
+            self._latency_max_s,
+            self._over_limit,
+            self.reject_publish_failures,
+            self._caught_up[1] if self._caught_up else 0,
+        )
+        self._latency_max_s = 0.0
 
     def _reject(self, rejection: Rejection, source: Message) -> None:
         self.rejected[rejection.reason] += 1
+        self._metrics.inc(m.STREAM_REJECTED, reason=rejection.reason.value)
         logger.warning(
             "rejected reason=%s ref=%s detail=%s", rejection.reason, _ref(source), rejection.detail
         )
@@ -205,6 +288,7 @@ class EnrichmentService:
             self._queued += 1
         except PublishError as error:
             self.reject_publish_failures += 1
+            self._metrics.inc(m.STREAM_REJECT_PUBLISH_FAILURES)
             logger.error("reject not published, the enriched flow goes on ref=%s error=%s", key, error)
 
     def _flush_rejections(self) -> None:
@@ -223,3 +307,7 @@ class EnrichmentService:
             logger.error("rejects not delivered count=%d", lost)
         self.reject_publish_failures += lost
         self.rejects_published += max(queued - lost, 0)
+        if lost:
+            self._metrics.inc(m.STREAM_REJECT_PUBLISH_FAILURES, lost)
+        if queued > lost:
+            self._metrics.inc(m.STREAM_REJECTS_PUBLISHED, queued - lost)
