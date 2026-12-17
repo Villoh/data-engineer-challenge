@@ -12,13 +12,15 @@ from typing import Annotated
 import uvicorn
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 
 from retail.application.kpis import KpiService, responses
 from retail.application.kpis.errors import BUSINESS_ERRORS, business_problem, invalid_request, problem
 from retail.application.kpis.responses import DEFAULT_TOP_LIMIT, MAX_TOP_LIMIT, Country
 from retail.config import SnowflakeSettings
+from retail.infrastructure.metrics import PrometheusMetrics
+from retail.ports.metrics import API_SPECS
 from retail.ports.reading import KpiReadModel
 
 From = Annotated[date, Query(alias="from")]
@@ -30,9 +32,14 @@ def _problem(body: dict) -> JSONResponse:
     return JSONResponse(body, status_code=body["status"], media_type="application/problem+json")
 
 
-def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
+def create_app(
+    read_model: KpiReadModel, poll_interval: float = 30, metrics: PrometheusMetrics | None = None
+) -> FastAPI:
     """The first load runs before the app accepts requests; a failing one does not stop it."""
-    service = KpiService(read_model)
+    # shortcut: one registry per uvicorn worker, so a scrape sees one of them. They all poll the same
+    # marker, so the values agree within a poll interval; use prometheus multiprocess mode to merge them.
+    metrics = metrics or PrometheusMetrics(API_SPECS)
+    service = KpiService(read_model, metrics)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -58,6 +65,11 @@ def create_app(read_model: KpiReadModel, poll_interval: float = 30) -> FastAPI:
     @app.get("/health", include_in_schema=False)
     async def health() -> dict[str, str]:
         return {"status": "ok"}  # liveness only: data availability is answered by the /v1 endpoints
+
+    @app.get("/metrics", include_in_schema=False)
+    async def scrape() -> Response:
+        service.record_age()  # reads memory only: a scrape never needs the warehouse
+        return Response(metrics.render(), media_type=metrics.content_type)
 
     @app.get("/v1/kpis/daily")
     async def country_daily(country: Country, from_: From, to: date):

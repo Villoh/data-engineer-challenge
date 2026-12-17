@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 
 from retail.application.kpis.errors import InvalidParams, ReadModelUnavailable, StoreNotFound
 from retail.application.kpis.models import CountryDaily, StoreKpis, TopProduct
 from retail.application.kpis.snapshot import Snapshot
+from retail.ports import metrics as m
+from retail.ports.metrics import Metrics, NoOpMetrics
 from retail.ports.reading import Freshness, KpiReadModel, StoreInfo
 
 log = logging.getLogger(__name__)
@@ -26,8 +28,14 @@ def _check_period(start: date, end: date) -> None:
 class KpiService:
     """Serves KPIs from an in-memory snapshot. The read model is only touched by refresh()."""
 
-    def __init__(self, read_model: KpiReadModel) -> None:
+    def __init__(
+        self,
+        read_model: KpiReadModel,
+        metrics: Metrics | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         self._read_model = read_model
+        self._metrics, self._clock = metrics or NoOpMetrics(), clock
         self._snapshot: Snapshot | None = None  # None: nothing was ever loaded (not the same as empty)
 
     def refresh(self) -> bool:
@@ -43,12 +51,21 @@ class KpiService:
             return False
         rm = self._read_model
         self._snapshot = Snapshot(freshness, rm.stores(), rm.store_days(), rm.model_days())
+        self._metrics.inc(m.API_RELOADS)
+        self._metrics.set_gauge(m.API_SNAPSHOT_LOADED_TS, freshness.loaded_at.timestamp())
         return True
+
+    def record_age(self) -> None:
+        """Age of the snapshot right now, set at every scrape so it is not frozen at the last poll."""
+        freshness = self._snapshot.freshness if self._snapshot else None
+        if freshness is not None:
+            self._metrics.set_gauge(m.API_SNAPSHOT_AGE, (self._clock() - freshness.loaded_at).total_seconds())
 
     def try_refresh(self) -> None:
         try:
             self.refresh()
         except Exception:  # no port error type, and a dead poller would serve stale data forever
+            self._metrics.inc(m.API_RELOAD_FAILURES)
             log.exception("event=kpi_refresh_failed")
 
     def poll(self, stop: threading.Event, interval: float) -> None:
