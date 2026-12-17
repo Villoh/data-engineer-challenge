@@ -22,6 +22,7 @@ COPY dbt ./dbt
 COPY sql ./sql
 COPY contracts ./contracts
 COPY .githooks ./.githooks
+COPY scripts ./scripts
 COPY tests ./tests
 RUN uv sync --frozen
 CMD ["sh", "-c", "pytest -q && lint-imports"]
