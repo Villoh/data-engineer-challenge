@@ -3,6 +3,7 @@ import type { Country, DateRange } from "../api/client";
 import { useStoreKpis, useStores } from "../api/hooks";
 import type { StoreSummary } from "../api/stores";
 import { formatInt, formatMoney, formatRate } from "../lib/format";
+import { useAnnounceChanges } from "./Announcer";
 import { Chart } from "./Chart";
 import { StoreIcon } from "./icons";
 import { Chip, Field, KpiCard, Panel, selectClass } from "./Panel";
@@ -33,6 +34,7 @@ export function StorePanel({ country, range }: { country: Country; range: DateRa
   const [storeCode, setStoreCode] = useState("");
   const stores = useStores(country);
   const kpis = useStoreKpis({ storeCode: storeCode || null, ...range });
+  useAnnounceChanges(kpis, "Store KPIs");
 
   const picker = (
     <Field label="Store">

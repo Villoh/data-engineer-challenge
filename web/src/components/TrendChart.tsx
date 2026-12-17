@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import { formatCompact, formatShortDate } from "../lib/format";
 import { peak } from "../lib/series";
-import { SeriesMark, type Series } from "./Panel";
+import { buttonClass, ScrollArea, SeriesMark, type Series } from "./Panel";
 
 export interface TrendChartProps {
   title: string;
@@ -54,7 +54,10 @@ function HatchSwatch({ id }: { id: string }) {
 // Default export so Chart.tsx can lazy-load it: recharts stays out of the first bundle.
 export default function TrendChart({ title, data, noData, format, kind, series }: TrendChartProps) {
   const id = useId();
-  const [titleId, hatchId, fillId] = [`${id}title`, `${id}hatch`, `${id}fill`];
+  const [titleId, hatchId, fillId, peakId, gapsId, tableId] = ["title", "hatch", "fill", "peak", "gaps", "table"].map(
+    (part) => `${id}${part}`,
+  ) as [string, string, string, string, string, string];
+  const [showTable, setShowTable] = useState(false);
   const colour = COLOUR[series];
   const top = peak(data);
 
@@ -108,22 +111,26 @@ export default function TrendChart({ title, data, noData, format, kind, series }
   );
 
   return (
-    <figure aria-labelledby={titleId} className="min-w-0">
+    // The SVG is hidden from assistive technology: the description and the data table carry the content.
+    <figure aria-labelledby={titleId} aria-describedby={`${top ? peakId : ""} ${gapsId}`.trim()} className="min-w-0">
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span id={titleId} className="flex items-center gap-2 text-sm font-semibold">
           <SeriesMark series={series} />
           {title}
         </span>
         {top && (
-          <span className="text-xs text-muted">
-            Peak <span className="font-semibold text-fg">{format(top.value)}</span> on {formatShortDate(top.date)}
+          <span id={peakId} className="text-xs text-muted">
+            Peak <span className="font-semibold text-fg">{format(top.value)}</span> on {formatShortDate(top.date)}.
           </span>
         )}
       </figcaption>
-      <div className="h-(--chart-height)">
+      <span id={gapsId} className="sr-only">
+        {noData.length} of {data.length} days without data.
+      </span>
+      <div aria-hidden="true" className="h-(--chart-height)">
         <ResponsiveContainer width="100%" height="100%">
           {kind === "area" ? (
-            <AreaChart data={data} margin={margin}>
+            <AreaChart data={data} margin={margin} accessibilityLayer={false}>
               {common}
               <Area
                 dataKey="value"
@@ -137,7 +144,7 @@ export default function TrendChart({ title, data, noData, format, kind, series }
               />
             </AreaChart>
           ) : (
-            <BarChart data={data} margin={margin} barCategoryGap="22%">
+            <BarChart data={data} margin={margin} barCategoryGap="22%" accessibilityLayer={false}>
               {common}
               <Bar
                 dataKey="value"
@@ -151,11 +158,53 @@ export default function TrendChart({ title, data, noData, format, kind, series }
           )}
         </ResponsiveContainer>
       </div>
-      {noData.length > 0 && (
-        <p className="mt-2 flex items-center gap-2 text-xs text-muted">
-          <HatchSwatch id={hatchId} />
-          Hatched: no data
-        </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        {noData.length > 0 ? (
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <HatchSwatch id={hatchId} />
+            Hatched: no data
+          </p>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          aria-expanded={showTable}
+          aria-controls={tableId}
+          onClick={() => setShowTable(!showTable)}
+          className={`${buttonClass.secondary} min-h-9 px-3 text-xs`}
+        >
+          {showTable ? "Hide table" : "Show table"}
+        </button>
+      </div>
+      {showTable && (
+        <ScrollArea label={`${title} data, scrollable`} className="mt-3 max-h-72 overflow-auto">
+          <table id={tableId} className="w-full text-sm">
+            <caption className="sr-only">{title}</caption>
+            <thead className="sticky top-0 bg-sunken text-left text-xs tracking-wide text-muted uppercase">
+              <tr>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Date
+                </th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  Value
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {data.map(({ date, value }) => (
+                <tr key={date}>
+                  <th scope="row" className="px-3 py-2 text-left font-medium">
+                    {date}
+                  </th>
+                  <td className={`px-3 py-2 text-right ${value === null ? "text-muted italic" : ""}`}>
+                    {value === null ? "No data" : format(value)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollArea>
       )}
     </figure>
   );

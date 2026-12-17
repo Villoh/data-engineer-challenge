@@ -4,6 +4,7 @@ import { useCountryKpis } from "../api/hooks";
 import { isSettling, previousRange, rangeDays } from "../lib/dates";
 import { formatInt, formatMoney } from "../lib/format";
 import { change } from "../lib/series";
+import { useAnnounceChanges } from "./Announcer";
 import { Chart } from "./Chart";
 import { DailyTable } from "./DailyTable";
 import { Delta } from "./Delta";
@@ -40,6 +41,7 @@ interface Props {
 
 export function CountryPanel({ country, range, lastBusinessDate }: Props) {
   const query = useCountryKpis({ country, ...range });
+  useAnnounceChanges(query, "Country KPIs");
   // Same endpoint, the period of the same length just before. Compared only when it is at least as
   // complete as the current one: with fewer days of data (history starting inside it, a failure)
   // the change would be an artefact, not a trend.

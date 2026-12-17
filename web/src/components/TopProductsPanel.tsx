@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Country, DateRange } from "../api/client";
 import { useTopProducts } from "../api/hooks";
 import { formatInt, formatMoney } from "../lib/format";
+import { useAnnounceChanges } from "./Announcer";
 import { Chip, Field, Panel, ScrollArea, selectClass } from "./Panel";
 import { QueryBoundary, TableSkeleton } from "./QueryBoundary";
 
@@ -13,6 +14,7 @@ const td = `whitespace-nowrap ${cell}`;
 export function TopProductsPanel({ country, range }: { country: Country; range: DateRange }) {
   const [limit, setLimit] = useState(10);
   const query = useTopProducts({ country, ...range, limit });
+  useAnnounceChanges(query, "Top products");
 
   const picker = (
     <Field label="Limit">
@@ -37,7 +39,8 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
           const best = Math.max(...items.map((p) => p.sales_net_eur), 0);
           return (
             <ScrollArea label="Top products, scrollable" className="overflow-x-auto">
-              <table aria-label="Top products by sales" className="w-full text-sm">
+              <table className="w-full text-sm">
+                <caption className="sr-only">Top products by sales</caption>
                 <thead className="bg-sunken text-left text-xs tracking-wide text-muted uppercase">
                   <tr className="border-b border-line">
                     <th scope="col" className={`${th} w-12`}>

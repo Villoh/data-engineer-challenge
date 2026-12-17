@@ -21,7 +21,8 @@ export function DailyTable({ days }: { days: CountryDay[] }) {
   return (
     <div className="space-y-3">
       <ScrollArea label="Daily KPIs, scrollable" className="overflow-x-auto">
-        <table id={tableId} aria-label="Daily KPIs" className="w-full text-sm">
+        <table id={tableId} className="w-full text-sm">
+          <caption className="sr-only">Daily KPIs</caption>
           <thead className="bg-sunken text-left text-xs tracking-wide text-muted uppercase">
             <tr className="border-b border-line">
               <th scope="col" className={th}>

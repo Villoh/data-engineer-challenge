@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, type Country } from "./api/client";
-import { useFreshness } from "./api/hooks";
+import { useFreshness, useReloadOnNewLoad } from "./api/hooks";
+import { AnnouncerProvider } from "./components/Announcer";
 import { CountryPanel } from "./components/CountryPanel";
 import { Filters } from "./components/Filters";
 import { NoDataYet } from "./components/NoDataYet";
@@ -40,25 +41,39 @@ function Dashboard({ lastBusinessDate }: { lastBusinessDate: string }) {
 export default function App() {
   const freshness = useFreshness();
   const noDataYet = freshness.error instanceof ApiError && freshness.error.status === 503;
+  useReloadOnNewLoad(freshness.data?.loaded_at);
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10 lg:px-8">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <LogoMark />
-          <div className="min-w-0">
-            <h1 className="font-display text-display tracking-tight">Retail KPIs</h1>
-            <p className="mt-1 text-sm text-muted">Net sales, returns and best sellers by country and store</p>
+    <AnnouncerProvider>
+      <a
+        href="#main"
+        // Focus the target explicitly: following a fragment does not move keyboard focus everywhere.
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+        className="sr-only z-50 rounded-md bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-raised focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10 lg:px-8">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <LogoMark />
+            <div className="min-w-0">
+              <h1 className="font-display text-display tracking-tight">Retail KPIs</h1>
+              <p className="mt-1 text-sm text-muted">Net sales, returns and best sellers by country and store</p>
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 sm:ms-auto">
-          {!noDataYet && <FreshnessBadge />}
-          <ThemeSwitcher />
-        </div>
-      </header>
-      <main>
-        {freshness.data && <Dashboard lastBusinessDate={freshness.data.last_business_date} />}
-        {noDataYet && <NoDataYet onCheckAgain={() => freshness.refetch()} />}
-      </main>
-    </div>
+          <div className="flex flex-wrap items-center gap-3 sm:ms-auto">
+            {!noDataYet && <FreshnessBadge />}
+            <ThemeSwitcher />
+          </div>
+        </header>
+        <main id="main" tabIndex={-1} className="scroll-mt-4 outline-none">
+          {freshness.data && <Dashboard lastBusinessDate={freshness.data.last_business_date} />}
+          {noDataYet && <NoDataYet onCheckAgain={() => freshness.refetch()} />}
+        </main>
+      </div>
+    </AnnouncerProvider>
   );
 }

@@ -1,8 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { AlertIcon, EmptyChartIcon, RetryIcon } from "./icons";
-import { buttonClass } from "./Panel";
+import { buttonClass, PanelContext } from "./Panel";
 
 export function Skeleton({ className }: { className: string }) {
   return <div aria-hidden className={`skeleton rounded-md bg-skeleton ${className}`} />;
@@ -98,6 +98,16 @@ interface Props<T> {
 
 // The one place that decides between loading, error, empty and data for a query.
 export function QueryBoundary<T>({ query, loadingLabel, skeleton, isEmpty, emptyMessage = "", children }: Props<T>) {
+  const panel = useContext(PanelContext);
+  const retried = useRef(false);
+  // The Retry button disappears with the error; send focus to the panel heading instead of <body>.
+  useEffect(() => {
+    if (retried.current && query.isSuccess) {
+      retried.current = false;
+      panel?.focusHeading();
+    }
+  }, [panel, query.isSuccess]);
+
   if (query.isPending) {
     return (
       <div role="status" aria-live="polite" aria-busy="true" aria-label={loadingLabel}>
@@ -105,7 +115,13 @@ export function QueryBoundary<T>({ query, loadingLabel, skeleton, isEmpty, empty
       </div>
     );
   }
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  if (query.isError) {
+    const retry = () => {
+      retried.current = true;
+      query.refetch();
+    };
+    return <ErrorState error={query.error} onRetry={retry} />;
+  }
   if (isEmpty?.(query.data)) return <EmptyState message={emptyMessage} />;
   return children(query.data);
 }
