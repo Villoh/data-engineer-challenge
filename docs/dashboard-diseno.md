@@ -35,9 +35,10 @@ token es `light-dark(claro, oscuro)`.
 | `muted` | `#625b50` | `#a9a196` | Texto secundario, ejes |
 | `accent` | `#0e7a6d` | `#3cc6b0` | Marca, serie de ventas, botón primario |
 | `accent-ink` | `#0b6458` | `#6fe0cc` | Texto de acento (chips de país y región) |
-| `accent-soft` | `#dcefea` | `#163a35` | Fondo de chips de acento |
+| `accent-soft` | `#dcefea` | `#163a35` | Fondo de chips de acento y del degradado de la tarjeta de Ventas |
 | `on-accent` | `#ffffff` | `#0c1a18` | Texto sobre `accent` |
 | `series-2` | `#c0502a` | `#f08a5d` | Serie de devoluciones |
+| `series-2-soft` | `#f8e3d9` | `#3d2318` | Fondo de los chips de icono de devoluciones |
 | `ok` / `ok-ink` / `ok-soft` | `#1f8a4c` / `#17683a` / `#e2f2e7` | `#4cc88a` / `#7fdca8` / `#163322` | Frescura, variación favorable |
 | `danger` / `danger-soft` | `#b3261e` / `#fbeae7` | `#ff9a8e` / `#3a1714` | Errores, variación desfavorable |
 | `focus` | `#0b6458` | `#6fe0cc` | Anillo de foco |
@@ -67,18 +68,88 @@ en `<head>` aplica el tema guardado antes del primer pintado (sin destello) y ac
 ### Componentes y estados
 
 - Cabecera con marca, `h1`, insignia de frescura y selector de tema.
-- Barra de filtros compacta y fija al hacer scroll (solo desde `sm` y en pantallas altas), con la duración
-  del periodo. Cada panel muestra el país filtrado como chip de texto.
-- Tarjetas KPI con jerarquía (Ventas destacada), marca de serie que enlaza tarjeta y gráfico por forma y no
-  solo por color (línea para ventas, bloque para devoluciones) y variación frente al periodo anterior de la
-  misma duración (mismo endpoint). La variación solo aparece si el periodo anterior tiene al menos tantos
+- Barra de filtros compacta y fija al hacer scroll (solo desde `sm` y en pantallas altas, y solo entonces con
+  desenfoque de fondo), con la duración del periodo. Cada panel muestra el país filtrado como chip de texto.
+- Selectores propios (País, Tienda, Límite) y selector de fecha propio (From, To): ver «Selector y
+  calendario» más abajo.
+- Tarjetas KPI con jerarquía: Ventas destaca por tamaño y por un degradado suave de `accent-soft` a `sunken`
+  (no por una franja lateral: no hay franjas de acento en el borde izquierdo en ninguna parte). Cada métrica
+  lleva un chip redondo de 24 px con icono (tendencia, devolución, ticket, caja, moneda, porcentaje); el
+  tinte del chip enlaza la cifra con la serie de su gráfico y el icono nombra la métrica, así que nada depende
+  solo del color. Los pies de los gráficos usan el mismo chip (línea o barras). Variación frente al periodo
+  anterior de la misma duración (mismo endpoint). La variación solo aparece si el periodo anterior tiene al menos tantos
   días con datos como el actual y se marca «Provisional» si el rango termina en los 6 últimos días, que aún
   reciben líneas tardías.
+- Nota de moneda en las cabeceras de «Country KPIs» y «Top products» cuando las tiendas del país no venden en
+  EUR: «Amounts in EUR, converted from GBP at each day's rate». Las cifras de país y de productos son EUR por
+  contrato y cada línea se convierte con el tipo de su día de negocio. La moneda local sale de los datos de
+  `/v1/stores` de ese país (nunca de una tabla país-moneda escrita a mano); para países en EUR no hay nota. El
+  panel de tienda sigue mostrando local y EUR.
 - Gráficos con el pico etiquetado y escrito en el pie, banda rayada para los días sin datos y una marca de
   2 px para los ceros reales.
 - Tabla diaria con 10 días y «Show all N days»; tabla de productos con barra de cuota decorativa.
 - Estados de carga con esqueletos de la misma geometría que el contenido, errores con «Retry», vacíos con
   icono y texto, y «No data yet» antes de la primera carga.
+
+### Selector y calendario
+
+El navegador dibuja la lista de opciones de `<select>` y el calendario de `<input type="date">`, y el CSS no
+puede darles estilo, así que se sustituyeron por componentes propios que siguen los patrones de WAI-ARIA APG.
+
+**Dependencia: ninguna.** Se midió el coste en un build mínimo de Vite (gzip): react-aria-components con
+Select y DatePicker, +100 kB; @radix-ui/react-select solo, +30 kB y sin selector de fecha. Ambos superaban el
+presupuesto de +25 kB. Los dos componentes hechos a mano cuestan +3,8 kB de JS y +1,0 kB de CSS gzip, con
+pruebas de teclado propias (`Select.test.tsx`, `DatePicker.test.tsx`).
+
+`Select` (`web/src/components/Select.tsx`), patrón *select-only combobox*:
+
+- El foco se queda en el combobox; la opción activa se anuncia con `aria-activedescendant`. El listbox está
+  siempre en el DOM (oculto y vacío al cerrarse) para que `aria-controls` apunte siempre a algo real.
+- Cerrado: flechas, Intro y Espacio abren sobre la opción elegida; Inicio y Fin abren en la primera o la
+  última; teclear letras abre y salta (búsqueda por prefijo, 500 ms; repetir una letra recorre las que
+  empiezan por ella).
+- Abierto: flechas, Inicio, Fin, RePág y AvPág (10 opciones), Intro o Espacio eligen, Alt+Arriba elige,
+  Escape cierra sin cambiar, Tab acepta la opción activa y deja pasar el foco, clic con puntero, perder el
+  foco cierra.
+- La opción elegida lleva marca de verificación, negrita y `aria-selected`: no solo color. Grupos con
+  nombre (regiones en el selector de tienda). Opciones de 44 px. El desplegable se gira hacia arriba si no
+  cabe y se desplaza para no salirse de la pantalla; las listas planas miden al menos 10 rem.
+
+`DatePicker` (`web/src/components/DatePicker.tsx`), patrón *date picker dialog*:
+
+- Campo de texto que admite teclear la fecha en **formato ISO `YYYY-MM-DD`** (descrito con
+  `aria-describedby`). Se muestra ISO y no el formato local a propósito: es inequívoco entre ES, FR, PT, GB y
+  MX, donde «03/11» significa cosas distintas. Una fecha que no es real se rechaza antes de pedir nada a la
+  API («Enter dates as YYYY-MM-DD»).
+- Botón «Choose From date» que abre un diálogo modal (`aria-modal`, Tab no sale del diálogo) con la
+  cuadrícula del mes (`role="grid"`, semanas desde el lunes). Flechas: día y semana; Inicio y Fin: principio
+  y fin de semana; RePág y AvPág: mes; con Mayúsculas, año; Intro o Espacio eligen; Escape cancela. Elegir o
+  cancelar devuelve el foco al botón; los botones de mes y año conservan el foco. El título del mes es
+  `aria-live`. Hoy lleva `aria-current="date"` y un anillo; el día elegido, `aria-selected` (en colores
+  forzados, `Highlight`).
+- Los días posteriores a «data up to» están deshabilitados (`aria-disabled`, tachados, «not loaded yet» en
+  el nombre); al intentar elegir uno, la línea de estado del diálogo explica por qué y la leyenda lo repite.
+- La API no publica la primera fecha con datos, así que no se deshabilita nada por delante: los días **sin
+  datos** se pueden elegir (un rango puede incluirlos) y llevan una franja rayada y «no data» en su nombre.
+  Salen de `/v1/kpis/daily` para el mes visible: la cuadrícula se pinta al instante y las marcas llegan
+  después sin mover nada; la consulta espera 200 ms a que el mes deje de cambiar (no una por tecla); si una
+  consulta de país ya en caché cubre el mes (normalmente la del panel), responde sin petición.
+- Por debajo de 30 rem el calendario es una hoja inferior sobre un velo, con desplazamiento propio si no cabe
+  en alto. Por encima, un desplegable anclado que se desplaza para no salirse de la pantalla.
+
+Partes de los patrones APG que **no** se implementaron:
+
+- Calendario: sin botones OK y Cancelar (Intro o clic eligen, Escape cancela); el nombre del botón del
+  calendario no cambia para incluir la fecha elegida (el campo de texto de al lado la muestra); no hay aviso
+  en vivo de «las flechas navegan por las fechas»; los botones de año anterior y siguiente nunca se
+  deshabilitan (la API no da la primera fecha con datos); el fondo no es `inert` (solo `aria-modal` y el
+  bloqueo de Tab); no se puede deslizar entre meses en pantallas táctiles.
+- Selector: sin opciones deshabilitadas (no hacen falta); Alt+Abajo se comporta como Abajo (abre sobre la
+  opción elegida, que es lo que pide APG); el listbox no es una parada de tabulación aparte, como manda el
+  patrón *select-only*.
+
+Las animaciones de apertura son transiciones `@starting-style`, que la regla global de movimiento reducido
+desactiva.
 
 ## Accesibilidad (WCAG 2.2 AA)
 
@@ -103,11 +174,12 @@ Lista verificada:
 
 | Comprobación | Resultado |
 |---|---|
-| axe-core en Vitest (6 estados × 2 temas, parte de `npm test`) | 0 violaciones |
-| axe-core en Chromium (6 estados × 2 temas × 1440 y 375 px) | 0 violaciones en las 24 páginas |
+| axe-core en Vitest (9 estados × 2 temas, incluidos los dos listbox y el calendario abiertos; parte de `npm test`) | 0 violaciones |
+| axe-core en Chromium (6 estados y 3 estados abiertos × 2 temas × 1440 y 375 px) | 0 violaciones en las 36 páginas |
+| Teclado: elegir país y rango de fechas solo con teclado | Hecho en Chromium (País por letra, From con RePág, To con un día no cargado rechazado y explicado) |
 | Contraste de lo que axe no decide, medido a mano | 116 medidas, 0 bajo el mínimo (tabla abajo) |
 | Parejas de tokens en `theme.test.ts` | ≥ 4,5:1 texto, ≥ 3:1 gráficos, ambos temas |
-| Teclado: recorrido completo | 16 paradas (10 controles), foco visible en todas, sin trampas |
+| Teclado: recorrido completo | 12 paradas (10 controles), foco visible en todas, sin trampas |
 | Árbol de accesibilidad (instantánea de Playwright) | Cabecera, tarjetas KPI y gráfico con tabla se leen en orden y con nombre |
 | Reflujo a 320 px (400 %), 640 px (200 %) y 320×256 | Sin scroll horizontal ni texto recortado |
 | `prefers-color-scheme`, `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors` | Comprobados con capturas en Chromium |
@@ -177,26 +249,41 @@ opacidad (unos 2:1) y ahora va al 100 % (3,14:1 y 3,39:1); al hacerlo, la etique
 bajaba a 4,14:1 en oscuro, de ahí el halo. Las parejas de tokens que el texto usa están fijadas además en
 `web/src/theme.test.ts`, que falla si un cambio de paleta baja de 4,5:1 o 3:1.
 
+Añadidos con los nuevos componentes (fijados en `theme.test.ts`):
+
+| Elemento | Mín. | Claro | Oscuro |
+|---|---|---|---|
+| Texto de la tarjeta de Ventas sobre su degradado (peor punto de 21 paradas): fg / muted / ok-ink / danger | 4.5:1 | 14,39 / 5,61 / 5,71 / 5,47 | 10,84 / 4,86 / 7,51 / 6,07 |
+| Icono de chip: accent-ink sobre accent-soft | 3:1 | 5,9 | 7,81 |
+| Icono de chip: series-2 sobre series-2-soft | 3:1 | 3,84 | 5,85 |
+| Franja «sin datos» del calendario: border-strong sobre surface | 3:1 | 3,64 | 3,7 |
+| Día elegido: on-accent sobre accent | 4.5:1 | 5,22 | 8,41 |
+
+Con los desplegables abiertos, axe deja además como incompletos el contenido tapado por el desplegable
+(`bgOverlap`), las opciones parcialmente fuera de la caja con scroll de la lista (`elmPartiallyObscured`; fg
+sobre surface) y el texto de la tarjeta degradada (`bgGradient`, medido arriba).
+
 ## Recorrido de teclado
 
-Pantalla cargada a 1440 px, solo teclado: **16 paradas de tabulación** con anillo de foco visible de 2 px en
-todas, sin trampas (después de la última, el foco sale al navegador; `Mayús+Tab` recorre hacia atrás).
+Pantalla cargada a 1440 px, solo teclado: **12 paradas de tabulación**, todas con anillo de foco visible de
+2 px, sin trampas: después de la última, el foco sale al navegador, y `Mayús+Tab` recorre hacia atrás.
 
-Las 16 paradas **no son 16 controles**: Chrome hace que cada campo de fecha nativo tenga cuatro paradas (mes,
-día, año y el botón del calendario). Son 10 controles:
+Las 12 paradas son 10 controles. Cada fecha tiene dos paradas: el campo de texto, que dibuja el anillo en su
+marco, y el botón del calendario. Antes, con los campos de fecha nativos de Chrome, eran 16 paradas: cuatro
+por fecha.
 
 | Paradas | Control |
 |---|---|
 | 1 | Enlace «Skip to content» (lleva el foco a `<main>`) |
 | 2 | Grupo de tema (una sola parada; las flechas cambian de opción) |
-| 3 | País |
-| 4–7 | Fecha «From» (mes, día, año, calendario) |
-| 8–11 | Fecha «To» (mes, día, año, calendario) |
-| 12 | «Show table» del gráfico de ventas |
-| 13 | «Show table» del gráfico de devoluciones |
-| 14 | «Show all 28 days» de la tabla diaria |
-| 15 | Tienda |
-| 16 | Límite de productos |
+| 3 | País (combobox) |
+| 4–5 | Fecha «From» (campo de texto, botón del calendario) |
+| 6–7 | Fecha «To» (campo de texto, botón del calendario) |
+| 8 | «Show table» del gráfico de ventas |
+| 9 | «Show table» del gráfico de devoluciones |
+| 10 | «Show all 28 days» de la tabla diaria |
+| 11 | Tienda (combobox) |
+| 12 | Límite de productos (combobox) |
 
 Las zonas con desplazamiento (tablas anchas en móvil, la tabla de datos de un gráfico) solo son parada
 cuando su contenido desborda; si cabe todo, no añaden paradas vacías.
@@ -249,12 +336,13 @@ Build de producción (gzip), antes del rediseño y ahora:
 
 | Recurso | Antes | Ahora |
 |---|---|---|
-| JS principal | 83,49 kB | 88,50 kB |
-| CSS | 4,01 kB | 7,47 kB |
-| Chunk de gráficos (carga diferida) | 126,93 kB | 128,57 kB |
+| JS principal | 83,49 kB | 92,89 kB |
+| CSS | 4,01 kB | 8,55 kB |
+| Chunk de gráficos (carga diferida) | 126,93 kB | 128,60 kB |
 | Fuentes (woff2, por `unicode-range`) | 0 | 69,4 kB en una página ES/FR/PT/EN; latin-ext solo si hace falta |
 
-Total sin fuentes: +10,1 kB gzip.
+Total sin fuentes: +15,6 kB gzip. De ellos, +5,5 kB son de la última ronda: el selector y el calendario
+propios, la nota de moneda y los chips de icono.
 
 Tarea larga del hilo principal (CPU a 4×, build de producción, API real): la primera renderización de
 Recharts de todos los gráficos en un mismo commit era una tarea de 233–235 ms (1440 px) y 192–195 ms
@@ -274,7 +362,7 @@ usan `playwright-cli` (herramienta opcional del host, no es dependencia de `web/
 cd web
 npm run dev                                  # :5173, reenvía /api a localhost:5000
 sh visual-checks/run.sh shots                # capturas: 3 anchos × 2 temas y los estados
-sh visual-checks/run.sh axe-browser          # axe en Chromium, 24 páginas
+sh visual-checks/run.sh axe-browser          # axe en Chromium, 36 páginas (incluye desplegables abiertos)
 sh visual-checks/run.sh contrast-compute     # contraste aplanado de lo que axe no decide
 sh visual-checks/run.sh keyboard             # recorrido de teclado
 sh visual-checks/run.sh responsive           # reflujo 320–1920, zoom 200/400 %
@@ -297,5 +385,8 @@ falso de Playwright para el JS y la Web Animations API para pausar y situar las 
 - Cada cambio de filtro hace dos peticiones de KPIs de país (el periodo y el anterior, para la variación).
 - La variación «Provisional» usa un umbral fijo de 6 días, tomado del retraso máximo observado de las
   líneas tardías (1–5 días).
-- Los campos de fecha son nativos: su aspecto y sus paradas de teclado dependen del navegador.
+- Las fechas se escriben y se muestran en ISO (`YYYY-MM-DD`), no en el formato local.
+- La API no publica la primera fecha con datos: el calendario marca los días sin datos, pero no impide
+  elegirlos ni limita la navegación hacia atrás.
+- Selector y calendario son propios: cualquier cambio en su teclado debe mantener sus pruebas.
 - Sin lector de pantalla real ni Firefox/Safari en la verificación.
