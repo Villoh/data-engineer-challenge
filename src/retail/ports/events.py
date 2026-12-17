@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 
@@ -31,8 +31,10 @@ class EventStream(ABC):
         ...
 
     @abstractmethod
-    def commit(self) -> None:
-        """Commit the position of everything returned by poll so far."""
+    def commit(self, keep: Iterable[Message] = ()) -> None:
+        """Commit the position of everything returned by poll so far, but never past a message in `keep`.
+
+        Those messages are still needed (an unsettled or pending line), so a restart must read them again."""
         ...
 
     @abstractmethod
