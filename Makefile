@@ -43,8 +43,8 @@ api: check-key ## Levanta tu API en :5000 en segundo plano y devuelve el control
 web: ## Levanta tu dashboard en :8080 en segundo plano y devuelve el control
 	$(APP) up -d --build --wait web
 
-mcp: ## (Opcional) Arranca tu servidor MCP en :7000 en segundo plano
-	@echo "No implementado (opcional)"; exit 1
+mcp: check-key ## (Opcional) Arranca tu servidor MCP en :7000 en segundo plano
+	$(APP) up -d --build --wait mcp
 
 stop: ## Para la API, el dashboard, el procesamiento de eventos y el MCP
 	$(APP) --profile jobs down --remove-orphans
