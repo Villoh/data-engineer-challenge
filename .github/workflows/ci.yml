@@ -1,0 +1,123 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Days to integrate (empty: reconcile's settle days + 3, so the check compares settled days)"
+        required: false
+        default: ""
+      smoke:
+        description: "Short run that only checks the plumbing (accepts that nothing settled was compared)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 3 * * *" # nightly end-to-end run (the default branch only)
+
+# Least privilege: nothing here writes to the repository.
+permissions:
+  contents: read
+
+env:
+  UV_FROZEN: "1" # never rewrite uv.lock in CI: a stale lockfile is a failure
+
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync
+      # pytest (default markers: no Snowflake, no Kafka), lint-imports, ruff check and format check
+      - run: make dev-test
+
+  dbt-offline:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: uv run pytest -q dbt/project_tests
+      # Parses every model and macro without connecting: the profile only needs the variables to exist.
+      - run: uv run dbt parse --project-dir dbt --profiles-dir dbt --target-path "$RUNNER_TEMP/dbt-target"
+        env:
+          SNOWFLAKE_ACCOUNT: offline
+          SNOWFLAKE_USER: offline
+          SNOWFLAKE_ROLE: offline
+          SNOWFLAKE_WAREHOUSE: offline
+          SNOWFLAKE_DATABASE: offline
+          SNOWFLAKE_PRIVATE_KEY_PATH: /nonexistent
+
+  web:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Node only exists inside the same image web/Dockerfile builds with.
+      - name: lint, typecheck, test and build
+        run: >-
+          docker run --rm -v "$PWD/web:/app" -w /app node:22-alpine
+          sh -c "npm ci && npm run lint && npm run typecheck && npm test && npm run build"
+      - name: the production image builds
+        run: docker build --tag retail-web web
+
+  e2e:
+    # Moves the source clock of a kit it starts itself, so it never runs on push or pull requests.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: e2e
+      cancel-in-progress: false
+    env:
+      E2E_RUN_ID: ${{ github.run_id }}a${{ github.run_attempt }}
+      E2E_DAYS: ${{ inputs.days }}
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_ROLE: ${{ secrets.SNOWFLAKE_ROLE }}
+      SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+      SNOWFLAKE_DATABASE: ${{ secrets.SNOWFLAKE_DATABASE }}
+      SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+    steps:
+      - name: Secrets present?
+        id: gate
+        run: |
+          if [ -n "$SNOWFLAKE_ACCOUNT" ] && [ -n "$SNOWFLAKE_PRIVATE_KEY" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Snowflake secrets are not available (a fork?): the end-to-end run is skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7.0.1
+        if: steps.gate.outputs.run == 'true'
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.gate.outputs.run == 'true'
+      - name: Write the private key (mode 600, never printed)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          umask 077
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/rsa_key.p8"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$RUNNER_TEMP/rsa_key.p8" >> "$GITHUB_ENV"
+      - run: uv sync
+        if: steps.gate.outputs.run == 'true'
+      - name: End to end
+        if: steps.gate.outputs.run == 'true'
+        run: scripts/e2e.sh ${{ inputs.smoke && '--smoke' || '' }}
+      - name: Cleanup (also when cancelled)
+        if: always() && steps.gate.outputs.run == 'true'
+        run: scripts/e2e.sh --cleanup --with-kit
+      - name: Remove the private key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rsa_key.p8"
