@@ -42,6 +42,8 @@ describe("useReducedMotion", () => {
   });
 
   it("assumes reduced motion when the browser cannot tell", () => {
+    // jsdom 31 implements matchMedia, so remove it to stand for a browser without it.
+    vi.stubGlobal("matchMedia", undefined);
     const { result } = renderHook(() => useReducedMotion());
     expect(result.current).toBe(true);
   });
