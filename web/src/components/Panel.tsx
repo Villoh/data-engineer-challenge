@@ -36,15 +36,24 @@ export function Panel({ title, meta, actions, children }: PanelProps) {
   );
 }
 
-// The series a figure belongs to, drawn as the same mark the chart uses, so cards and charts read
-// together without relying on colour alone (a line for the area chart, a block for the bar chart).
+// The series a figure belongs to. Cards and chart captions carry a small tinted icon chip: the tint links
+// a figure to its chart series and the icon names the metric, so nothing relies on colour alone.
 export type Series = "primary" | "secondary";
 
-export function SeriesMark({ series }: { series: Series }) {
-  return series === "primary" ? (
-    <span aria-hidden className="h-0.5 w-3.5 shrink-0 rounded-full bg-accent forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]" />
-  ) : (
-    <span aria-hidden className="size-2.5 shrink-0 rounded-[2px] bg-series-2 forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]" />
+const CHIP_TONE: Record<Series | "neutral", string> = {
+  primary: "bg-accent-soft text-accent-ink",
+  secondary: "bg-series-2-soft text-series-2",
+  neutral: "border border-line bg-surface text-muted",
+};
+
+export function MetricChip({ icon, series }: { icon: ReactNode; series?: Series }) {
+  return (
+    <span
+      aria-hidden
+      className={`grid size-6 shrink-0 place-items-center rounded-full forced-colors:border forced-colors:border-[CanvasText] ${CHIP_TONE[series ?? "neutral"]}`}
+    >
+      {icon}
+    </span>
   );
 }
 
@@ -61,23 +70,26 @@ interface KpiCardProps {
   label: string;
   value: ReactNode;
   hint?: string;
+  icon: ReactNode;
   series?: Series;
-  // The headline figure: larger, with an accent rule.
+  // The headline figure: larger, on a softly tinted surface.
   featured?: boolean;
   delta?: ReactNode;
 }
 
-export function KpiCard({ label, value, hint, series, featured, delta }: KpiCardProps) {
+export function KpiCard({ label, value, hint, icon, series, featured, delta }: KpiCardProps) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={`@container relative min-w-0 overflow-hidden rounded-lg border border-line bg-sunken p-4 sm:p-5 ${
-        featured ? "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-accent forced-colors:before:bg-[CanvasText] forced-colors:before:[forced-color-adjust:none]" : ""
+      className={`@container min-w-0 rounded-lg border p-4 sm:p-5 ${
+        featured
+          ? "border-accent-soft bg-[linear-gradient(135deg,var(--color-accent-soft),var(--color-sunken)_70%)] shadow-card forced-colors:bg-none"
+          : "border-line bg-sunken"
       }`}
     >
       <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted uppercase">
-        {series && <SeriesMark series={series} />}
+        <MetricChip icon={icon} series={series} />
         {label}
       </p>
       <p

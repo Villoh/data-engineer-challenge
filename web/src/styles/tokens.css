@@ -45,6 +45,7 @@
 
   /* Terracotta: second series (returns). */
   --color-series-2: light-dark(#c0502a, #f08a5d);
+  --color-series-2-soft: light-dark(#f8e3d9, #3d2318);
 
   /* Status. */
   --color-ok: light-dark(#1f8a4c, #4cc88a);

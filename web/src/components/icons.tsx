@@ -76,6 +76,56 @@ export const ClockIcon = () => (
   </Icon>
 );
 
+// Metric icons for the KPI chips and chart captions.
+export const TrendIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <path d="m3 17 6-6 4 4 8-8" />
+    <path d="M15 7h6v6" />
+  </Icon>
+);
+
+export const ReturnIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Icon>
+);
+
+export const BarsIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <path d="M5 20v-7M10 20V6M15 20v-9M20 20V9" />
+  </Icon>
+);
+
+export const ReceiptIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" />
+    <path d="M9 8h6M9 12h6" />
+  </Icon>
+);
+
+export const BoxIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <path d="M21 8 12 3 3 8v8l9 5 9-5Z" />
+    <path d="m3 8 9 5 9-5M12 13v8" />
+  </Icon>
+);
+
+export const PercentIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <path d="M19 5 5 19" />
+    <circle cx="7" cy="7" r="2.5" />
+    <circle cx="17" cy="17" r="2.5" />
+  </Icon>
+);
+
+export const CurrencyIcon = () => (
+  <Icon width="14" height="14" strokeWidth="2">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2a3 3 0 0 1-3-1.5M12 6.5v11" />
+  </Icon>
+);
+
 // Brand mark: a shopping bag whose front is a rising bar chart.
 export const LogoMark = () => (
   <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">

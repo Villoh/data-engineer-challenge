@@ -32,6 +32,11 @@ const textPairs = [
   // Period-over-period deltas on the KPI cards.
   ["ok-ink", "sunken"],
   ["danger", "sunken"],
+  // The headline KPI card is tinted with accent-soft at its top-left corner, where its text sits.
+  ["fg", "accent-soft"],
+  ["muted", "accent-soft"],
+  ["ok-ink", "accent-soft"],
+  ["danger", "accent-soft"],
 ] as const;
 
 // Chart series, status marks, control borders and the focus ring must stand out (WCAG 1.4.11).
@@ -46,6 +51,9 @@ const graphicPairs = [
   ["focus", "page"],
   ["focus", "surface"],
   ["focus", "sunken"],
+  // Metric icon chips: the icon against its tinted chip.
+  ["accent-ink", "accent-soft"],
+  ["series-2", "series-2-soft"],
 ] as const;
 
 describe("design tokens", () => {

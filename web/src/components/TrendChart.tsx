@@ -15,7 +15,8 @@ import {
 import { formatCompact, formatShortDate } from "../lib/format";
 import { peak } from "../lib/series";
 import { useReducedMotion } from "../motion";
-import { buttonClass, ScrollArea, SeriesMark, type Series } from "./Panel";
+import { BarsIcon, TrendIcon } from "./icons";
+import { buttonClass, MetricChip, ScrollArea, type Series } from "./Panel";
 
 export interface TrendChartProps {
   title: string;
@@ -94,7 +95,7 @@ export default function TrendChart({ title, data, noData, format, kind, series, 
             <div className="rounded-md border border-line bg-surface px-3 py-2 text-sm shadow-raised">
               <p className="text-xs text-muted">{formatShortDate(String(label))}</p>
               <p className="mt-0.5 flex items-center gap-2 font-semibold">
-                <SeriesMark series={series} />
+                <MetricChip icon={kind === "area" ? <TrendIcon /> : <BarsIcon />} series={series} />
                 {typeof value === "number" ? format(value) : "No data"}
               </p>
             </div>
@@ -131,7 +132,7 @@ export default function TrendChart({ title, data, noData, format, kind, series, 
     <figure aria-labelledby={titleId} aria-describedby={`${top ? peakId : ""} ${gapsId}`.trim()} className="min-w-0">
       <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span id={titleId} className="flex items-center gap-2 text-sm font-semibold">
-          <SeriesMark series={series} />
+          <MetricChip icon={kind === "area" ? <TrendIcon /> : <BarsIcon />} series={series} />
           {title}
         </span>
         {top && (

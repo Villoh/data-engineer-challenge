@@ -9,6 +9,7 @@ import { AnimatedNumber } from "./AnimatedNumber";
 import { Chart } from "./Chart";
 import { DailyTable } from "./DailyTable";
 import { Delta } from "./Delta";
+import { BoxIcon, ReceiptIcon, ReturnIcon, TrendIcon } from "./icons";
 import { Chip, KpiCard, Panel } from "./Panel";
 import { ChartSkeleton, KpiGridSkeleton, QueryBoundary, Skeleton, TableSkeleton } from "./QueryBoundary";
 
@@ -80,6 +81,7 @@ export function CountryPanel({ country, range, lastBusinessDate }: Props) {
               <div className={KPI_GRID}>
                 <KpiCard
                   label="Sales"
+                  icon={<TrendIcon />}
                   value={<AnimatedNumber value={totals.sales_net_eur} format={eur} />}
                   hint="Net, EUR"
                   series="primary"
@@ -88,14 +90,16 @@ export function CountryPanel({ country, range, lastBusinessDate }: Props) {
                 />
                 <KpiCard
                   label="Returns"
+                  icon={<ReturnIcon />}
                   value={<AnimatedNumber value={totals.returns_net_eur} format={eur} />}
                   hint="Net, EUR"
                   series="secondary"
                   delta={delta((t) => t.returns_net_eur, totals, false)}
                 />
-                <KpiCard label="Tickets" value={<AnimatedNumber value={totals.tickets} format={int} />} delta={delta((t) => t.tickets, totals)} />
+                <KpiCard label="Tickets" icon={<ReceiptIcon />} value={<AnimatedNumber value={totals.tickets} format={int} />} delta={delta((t) => t.tickets, totals)} />
                 <KpiCard
                   label="Units"
+                  icon={<BoxIcon />}
                   value={<AnimatedNumber value={totals.sales_units} format={int} />}
                   hint="Sold"
                   delta={delta((t) => t.sales_units, totals)}

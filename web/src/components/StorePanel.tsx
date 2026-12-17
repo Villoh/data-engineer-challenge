@@ -6,7 +6,7 @@ import { formatInt, formatMoney, formatRate } from "../lib/format";
 import { useAnnounceChanges } from "./Announcer";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { Chart } from "./Chart";
-import { StoreIcon } from "./icons";
+import { BoxIcon, CurrencyIcon, PercentIcon, ReceiptIcon, StoreIcon, TrendIcon } from "./icons";
 import { Chip, Field, KpiCard, Panel, selectClass } from "./Panel";
 import { ChartSkeleton, EmptyState, ErrorState, KpiGridSkeleton, QueryBoundary, Skeleton } from "./QueryBoundary";
 
@@ -81,15 +81,17 @@ export function StorePanel({ country, range }: { country: Country; range: DateRa
               <div className={KPI_GRID}>
                 <KpiCard
                   label="Sales (local)"
+                  icon={<TrendIcon />}
                   value={<AnimatedNumber value={totals.sales_net_local} format={(v) => formatMoney(v, currency)} />}
                   hint={currency}
                   series="primary"
                 />
-                <KpiCard label="Sales (EUR)" value={<AnimatedNumber value={totals.sales_net_eur} format={eur} />} hint="Converted" />
-                <KpiCard label="Tickets" value={<AnimatedNumber value={totals.tickets} format={int} />} />
-                <KpiCard label="Units" value={<AnimatedNumber value={totals.sales_units} format={int} />} hint="Sold" />
+                <KpiCard label="Sales (EUR)" icon={<CurrencyIcon />} value={<AnimatedNumber value={totals.sales_net_eur} format={eur} />} hint="Converted" />
+                <KpiCard label="Tickets" icon={<ReceiptIcon />} value={<AnimatedNumber value={totals.tickets} format={int} />} />
+                <KpiCard label="Units" icon={<BoxIcon />} value={<AnimatedNumber value={totals.sales_units} format={int} />} hint="Sold" />
                 <KpiCard
                   label="Returns rate"
+                  icon={<PercentIcon />}
                   value={
                     totals.returns_rate === null ? (
                       formatRate(null)
