@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from confluent_kafka import KafkaError, Producer
@@ -21,13 +22,13 @@ class KafkaEventPublisher(EventPublisher):
         self._producer = producer
         self._failures: list[KafkaError] = []
 
-    def publish(self, topic: str, key: str, value: bytes) -> None:
+    def publish(self, topic: str, key: str, value: bytes, headers: Mapping[str, bytes] | None = None) -> None:
         try:
-            self._produce(topic, key, value)
+            self._produce(topic, key, value, headers)
         except BufferError:
             self._producer.poll(_QUEUE_FULL_WAIT_S)  # serves delivery reports, which frees queue slots
             try:
-                self._produce(topic, key, value)
+                self._produce(topic, key, value, headers)
             except BufferError as error:
                 raise PublishError("producer queue is full") from error
 
@@ -39,8 +40,14 @@ class KafkaEventPublisher(EventPublisher):
         if in_flight:
             raise PublishError(f"{in_flight} messages still in flight after {timeout_s}s")
 
-    def _produce(self, topic: str, key: str, value: bytes) -> None:
-        self._producer.produce(topic, key=key.encode(), value=value, on_delivery=self._on_delivery)
+    def _produce(self, topic: str, key: str, value: bytes, headers: Mapping[str, bytes] | None) -> None:
+        self._producer.produce(
+            topic,
+            key=key.encode(),
+            value=value,
+            on_delivery=self._on_delivery,
+            headers=dict(headers) if headers else None,
+        )
 
     def _on_delivery(self, error: KafkaError | None, _message: Any) -> None:
         if error is not None:
