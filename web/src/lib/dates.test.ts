@@ -1,4 +1,4 @@
-import { defaultRange, validateRange } from "./dates";
+import { defaultRange, previousRange, rangeDays, validateRange } from "./dates";
 
 describe("defaultRange", () => {
   it("covers the 28 days ending at the last business date, both included", () => {
@@ -33,5 +33,22 @@ describe("validateRange", () => {
 
   it("rejects a missing date", () => {
     expect(validateRange({ from: "", to: "2026-11-01" })).toBe("Pick a start and an end date");
+  });
+});
+
+describe("previousRange", () => {
+  it("is the period of the same length that ends the day before", () => {
+    expect(previousRange({ from: "2026-11-03", to: "2026-11-30" })).toEqual({ from: "2026-10-06", to: "2026-11-02" });
+  });
+
+  it("handles a single day and month boundaries", () => {
+    expect(previousRange({ from: "2026-03-01", to: "2026-03-01" })).toEqual({ from: "2026-02-28", to: "2026-02-28" });
+  });
+});
+
+describe("rangeDays", () => {
+  it("counts both ends", () => {
+    expect(rangeDays({ from: "2026-11-03", to: "2026-11-30" })).toBe(28);
+    expect(rangeDays({ from: "2026-11-03", to: "2026-11-03" })).toBe(1);
   });
 });

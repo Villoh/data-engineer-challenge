@@ -71,26 +71,31 @@ describe("filters", () => {
     const urls = recordDailyRequests();
     renderApp();
     fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2026-11-10" } });
-    await waitFor(() => expect(urls.at(-1)?.searchParams.get("from")).toBe("2026-11-10"));
-    expect(urls.at(-1)?.searchParams.get("to")).toBe("2026-11-30");
+    // The previous-period comparison is requested too, so look for the range itself, not the last call.
+    await waitFor(() =>
+      expect(urls.some((u) => u.searchParams.get("from") === "2026-11-10" && u.searchParams.get("to") === "2026-11-30")).toBe(true),
+    );
   });
 
   it("rejects a range over 92 days without calling the API", async () => {
     const urls = recordDailyRequests();
     renderApp();
     await screen.findByRole("group", { name: "Sales" });
+    // One request for the range, one for the previous period it is compared with.
+    await waitFor(() => expect(urls).toHaveLength(2));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     expect(await screen.findByText("Range cannot exceed 92 days")).toBeInTheDocument();
-    expect(urls).toHaveLength(1);
+    expect(urls).toHaveLength(2);
   });
 
   it("rejects a start date after the end date without calling the API", async () => {
     const urls = recordDailyRequests();
     renderApp();
     await screen.findByRole("group", { name: "Sales" });
+    await waitFor(() => expect(urls).toHaveLength(2));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-15" } });
     expect(await screen.findByText("From must not be after To")).toBeInTheDocument();
-    expect(urls).toHaveLength(1);
+    expect(urls).toHaveLength(2);
   });
 
   it("queries the other country and clears the chosen store when the country changes", async () => {
@@ -119,8 +124,10 @@ describe("country KPIs", () => {
   });
 
   it("lists every day and mutes the days without data instead of showing zeros", async () => {
+    const user = userEvent.setup();
     renderApp();
     const table = await screen.findByRole("table", { name: "Daily KPIs" });
+    await user.click(screen.getByRole("button", { name: "Show all 28 days" }));
     expect(within(table).getByRole("row", { name: /2026-11-03/ })).toHaveTextContent("€1,000.50");
     const empty = within(table).getByRole("row", { name: /2026-11-04/ });
     expect(empty).toHaveTextContent("No data");

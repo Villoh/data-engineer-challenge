@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import App from "./App";
 import { countryKpis } from "./test/handlers";
@@ -30,6 +31,7 @@ describe("accessibility", () => {
 
   it("scopes the column headers and gives each row a row header", async () => {
     const { daily, top } = await renderLoadedApp();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show all 28 days" }));
     for (const table of [daily, top]) {
       for (const header of within(table).getAllByRole("columnheader")) {
         expect(header).toHaveAttribute("scope", "col");

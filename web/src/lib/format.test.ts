@@ -1,4 +1,4 @@
-import { formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
+import { formatChange, formatInt, formatLoadedAt, formatMoney, formatRate } from "./format";
 
 describe("formatMoney", () => {
   it("shows two decimals and the currency symbol", () => {
@@ -27,5 +27,17 @@ describe("formatRate", () => {
 describe("formatLoadedAt", () => {
   it("renders the instant in UTC so it does not depend on the browser timezone", () => {
     expect(formatLoadedAt("2026-12-01T06:00:00Z")).toBe("2026-12-01 06:00 UTC");
+  });
+});
+
+describe("formatChange", () => {
+  it("shows a signed percent with at most one decimal", () => {
+    expect(formatChange(1)).toBe("+100%");
+    expect(formatChange(0.0423)).toBe("+4.2%");
+    expect(formatChange(-0.031)).toBe("-3.1%");
+  });
+
+  it("shows no sign for no change", () => {
+    expect(formatChange(0)).toBe("0%");
   });
 });

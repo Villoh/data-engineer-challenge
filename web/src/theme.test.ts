@@ -29,6 +29,9 @@ const textPairs = [
   ["danger", "danger-soft"],
   ["danger", "surface"],
   ["ok-ink", "ok-soft"],
+  // Period-over-period deltas on the KPI cards.
+  ["ok-ink", "sunken"],
+  ["danger", "sunken"],
 ] as const;
 
 // Chart series, status marks, control borders and the focus ring must stand out (WCAG 1.4.11).
