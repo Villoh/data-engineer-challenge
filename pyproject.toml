@@ -80,13 +80,13 @@ forbidden_modules = ["retail.application", "retail.entrypoints"]
 [[tool.importlinter.contracts]]
 name = "Infrastructure technologies are independent of each other"
 type = "independence"
-modules = ["retail.infrastructure.snowflake", "retail.infrastructure.kafka", "retail.infrastructure.source_http", "retail.infrastructure.dbt"]
+modules = ["retail.infrastructure.snowflake", "retail.infrastructure.kafka", "retail.infrastructure.source_http", "retail.infrastructure.dbt", "retail.infrastructure.metrics"]
 
 [[tool.importlinter.contracts]]
 name = "Inner layers use no I/O libraries"
 type = "forbidden"
 source_modules = ["retail.domain", "retail.ports", "retail.application"]
-forbidden_modules = ["snowflake", "confluent_kafka", "fastapi", "httpx", "uvicorn", "dbt", "requests"]
+forbidden_modules = ["snowflake", "confluent_kafka", "fastapi", "httpx", "uvicorn", "dbt", "requests", "prometheus_client"]
 
 [[tool.importlinter.contracts]]
 name = "Inner layers do not read configuration"
