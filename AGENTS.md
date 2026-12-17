@@ -53,6 +53,8 @@ The full table is `docs/referencia/plan.md` section 1. Core rules:
 
 ## TDD workflow
 
+Applies to Python, SQL and dbt. `web/` has its own, lighter rule (section Frontend): the RED/GO gate does not apply to it.
+
 1. **Red:** write the tests for the task from the contract (`contracts/`, `docs/referencia/plan.md`), run them, see them fail for the right reason. Commit `test(<scope>): ...`.
 2. **Gate:** send `RED` to the lead and wait for `GO`. Do not implement before it.
 3. **Green:** the smallest implementation that passes. Commit `feat|fix(<scope>): ...`. **A green commit must not edit the tests of its red commit.** If a test is wrong, send `QUESTION`, then fix it in its own `test(<scope>)` commit explaining why.
@@ -127,6 +129,12 @@ Rules:
 - Vite + TypeScript + React. Types are generated from `contracts/serving-api.yaml`; never hand-written or duplicated.
 - Only talks to `/v1/*` through one API client and hooks. Components are presentational.
 - Every view handles loading, error and empty (`has_data: false`). The API URL comes from config, never hardcoded.
+- **Testing the web is not strict TDD.** Appearance has no meaningful failing test first, and a test of a class name or a CSS value only freezes the implementation. So there is no RED/GO gate in `web/`: write tests next to the code, in the same commit or just after, and commit as you go.
+  - **Test the behaviour:** the API client and its error handling, hooks, formatting and series logic, state transitions (loading, error, empty, retry), and what a user can do (toggles, filters, theme persistence, keyboard flow). Write those first when it helps, never as a gate.
+  - **Verify the look with evidence, not unit tests:** screenshots (light and dark, 1440, 768 and 375 px, and the loading, error and empty states), an `axe-core` pass with zero violations, the contrast helper for every token pair, and a keyboard-only walkthrough. Keep the screenshots out of the repo.
+  - **Do not test:** CSS values, class names, markup that carries no behaviour, animation timing. Behaviour around motion is tested (reduced motion gives the final state, nothing animates on an identical refresh).
+  - A fix to a behaviour still gets a test that would have caught it. A CSS-only fix needs none.
+  - Everything else in this file applies: one change per commit, Conventional Commits with trailers, lint, typecheck, build and the existing tests green before DONE.
 - `web/Dockerfile` is multi-stage: build with Node, serve with nginx on port 80 (compose maps it to :8080) and proxy `/api/` to `api:5000`. `web/` has no other tooling requirement on the host.
 
 ## API
@@ -148,7 +156,7 @@ make selfcheck | load-test
 
 ## Definition of done (per task)
 
-- Tests written first, red commit approved, then green; no test edited in a green commit.
+- Tests written first, red commit approved, then green; no test edited in a green commit. (`web/`: behaviour tested, appearance verified by evidence; see Frontend.)
 - `make test` and `lint-imports` pass; `ruff` clean.
 - Conventional commits with `Task:` and `Agent:` trailers; rebased on `main`.
 - No hardcoded dates, stores or SKUs; no secrets; no PII.
