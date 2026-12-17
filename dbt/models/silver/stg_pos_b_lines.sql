@@ -20,15 +20,29 @@ with store_timezones as (
 ),
 
 {% if is_incremental() %}
+cutoff as (
+
+    {{ incremental_cutoff() }}
+
+),
+
+touched_stores as (
+
+    {{ touched_stores() }}
+
+),
+
 affected as (
 
-    select distinct ticket_id, line_no
+    select ticket_id, line_no
     from {{ ref('stg_pos_b_parsed') }}
-    where ticket_id is not null and line_no is not null
-        and (
-            loaded_at >= {{ incremental_cutoff() }}
-            or store_code in ({{ touched_stores() }})
-        )
+    cross join cutoff
+    where ticket_id is not null and line_no is not null and loaded_at >= cutoff.value
+    union
+    select parsed.ticket_id, parsed.line_no
+    from {{ ref('stg_pos_b_parsed') }} as parsed
+    inner join touched_stores on touched_stores.store_code = parsed.store_code
+    where parsed.ticket_id is not null and parsed.line_no is not null
 
 ),
 {% endif %}
