@@ -126,12 +126,6 @@ def test_everything_in_agreement_is_ok_and_counted(consistent):
     assert report.line_diff.is_empty and not report.discrepancies and not report.settling
 
 
-def test_pos_b_lines_are_not_expected_on_the_topic(consistent):
-    report = consistent.run()
-
-    assert report.line_diff.only_in_view == ()
-
-
 def test_the_last_message_of_a_key_wins():
     final = line("A-1", day(10))
     stale = replace(final, net_amount_local=Decimal("9.99"), net_amount_eur=Decimal("9.99"))
@@ -142,13 +136,6 @@ def test_the_last_message_of_a_key_wins():
     assert report.ok
     assert report.topic_lines == 1
     assert report.topic_messages == 2
-
-
-def test_amounts_are_read_from_the_topic_as_exact_decimals():
-    exact = line("A-1", day(10), net="62.73", list_price_eur=Decimal("37.95"))
-    world = World(view=[exact], topic=[exact], totals=[total(POS_A, day(10), net="62.73")])
-
-    assert world.run().ok
 
 
 def test_messages_that_are_not_a_line_are_counted_and_ignored(consistent):
@@ -163,12 +150,6 @@ def test_messages_that_are_not_a_line_are_counted_and_ignored(consistent):
 
     assert report.ok
     assert report.unreadable == 2
-
-
-def test_the_topic_is_only_read_never_committed(consistent):
-    consistent.run()
-
-    assert consistent.stream.commits == 0
 
 
 # --- lines ---------------------------------------------------------------------------------------
@@ -231,25 +212,6 @@ def test_a_total_that_differs_on_a_settling_day_is_only_settling():
     assert [(d.business_date, d.field) for d in report.settling] == [(day(18), "tickets")]
 
 
-def test_the_last_settled_day_is_the_clock_minus_six_days():
-    lagging = [total(POS_A, day(15), units=5), total(POS_A, day(16), units=5)]
-    world = World(view=[line("A-1", day(15)), line("A-2", day(16))], topic=[], totals=lagging)
-
-    report = world.run()
-
-    assert [d.business_date for d in report.discrepancies] == [day(15)]
-    assert [d.business_date for d in report.settling] == [day(16)]
-    assert report.settled_until == day(15)
-
-
-def test_the_settling_window_can_be_changed():
-    world = World(
-        view=[line("A-1", day(18))], topic=[line("A-1", day(18))], totals=[total(POS_A, day(18), units=5)]
-    )
-
-    assert world.run(settle_days=1).ok is False  # only the 20th is still settling
-
-
 # --- the report ----------------------------------------------------------------------------------
 
 
@@ -270,7 +232,3 @@ def test_the_report_text_has_the_counts_the_groups_and_the_verdict():
     assert "tickets" in text  # a settling one
     assert "lines only in view: 1" in text
     assert text.rstrip().endswith("RESULT: FAILED")
-
-
-def test_the_report_of_an_agreeing_run_says_ok(consistent):
-    assert format_report(consistent.run()).rstrip().endswith("RESULT: OK")

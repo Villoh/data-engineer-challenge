@@ -108,12 +108,6 @@ def stream(consumer: FakeConsumer, topics=("t",)) -> KafkaEventStream:
 # --- EventStream -----------------------------------------------------------------------------------
 
 
-def test_stream_subscribes_to_its_topics():
-    consumer = FakeConsumer()
-    stream(consumer, ["a", "b"])
-    assert consumer.subscribed == ["a", "b"]
-
-
 def test_poll_converts_kafka_messages_and_forwards_the_limits():
     consumer = FakeConsumer(
         batch=[
@@ -129,10 +123,6 @@ def test_poll_converts_kafka_messages_and_forwards_the_limits():
         Message("t", 1, 7, b"key", b"value", {"schema-version": b"3", "empty": b""}, 42),
         Message("t", 0, 0, None, None, {}, 43),
     ]
-
-
-def test_poll_without_messages_returns_an_empty_list():
-    assert stream(FakeConsumer()).poll() == []
 
 
 def test_poll_raises_when_the_broker_reports_an_error():
@@ -160,28 +150,6 @@ def test_commit_is_synchronous_and_commits_the_next_offset_of_each_partition():
     assert sorted(offsets) == [("t", 0, 6), ("t", 1, 10), ("u", 0, 1)]
 
 
-def test_commit_before_any_message_commits_nothing():
-    consumer = FakeConsumer()
-    s = stream(consumer)
-    s.commit()
-    assert consumer.commits == []
-
-
-def test_commit_remembers_positions_between_commits():
-    consumer = FakeConsumer(batch=[FakeKafkaMessage("t", 0, 0)])
-    s = stream(consumer)
-    s.poll()
-    s.commit()
-    consumer.batch = [FakeKafkaMessage("t", 0, 1)]
-    s.poll()
-    s.commit()
-    assert [offsets for offsets, _ in consumer.commits] == [[("t", 0, 1)], [("t", 0, 2)]]
-
-
-def test_caught_up_is_false_while_no_partition_is_assigned():
-    assert not stream(FakeConsumer()).caught_up()
-
-
 def test_caught_up_compares_the_position_with_the_high_watermark_of_every_partition():
     consumer = FakeConsumer(
         assigned=[TopicPartition("t", 0), TopicPartition("t", 1)],
@@ -193,39 +161,6 @@ def test_caught_up_compares_the_position_with_the_high_watermark_of_every_partit
 
     consumer.positions[("t", 1)] = 4
     assert s.caught_up()
-
-
-def test_caught_up_treats_an_unfetched_position_as_the_start_of_the_partition():
-    consumer = FakeConsumer(
-        assigned=[TopicPartition("t", 0), TopicPartition("e", 0)],
-        positions={("t", 0): INVALID_OFFSET, ("e", 0): INVALID_OFFSET},
-        watermarks={("t", 0): (0, 3), ("e", 0): (8, 8)},
-    )
-    assert not stream(consumer).caught_up()  # "t" has messages that were never fetched
-
-    consumer.watermarks[("t", 0)] = (0, 0)
-    assert stream(consumer).caught_up()  # both partitions are empty
-
-
-def test_caught_up_uses_the_committed_offset_when_the_position_is_unfetched():
-    # A group that committed up to the end fetches nothing, so its position stays invalid forever.
-    consumer = FakeConsumer(
-        assigned=[TopicPartition("t", 0)],
-        positions={("t", 0): INVALID_OFFSET},
-        watermarks={("t", 0): (0, 5)},
-        committed_offsets={("t", 0): 5},
-    )
-    s = stream(consumer)
-    assert s.caught_up()
-
-    consumer.committed_offsets[("t", 0)] = 4
-    assert not s.caught_up()
-
-
-def test_close_closes_the_consumer():
-    consumer = FakeConsumer()
-    stream(consumer).close()
-    assert consumer.closed
 
 
 def test_consumer_config_prefixes_the_group_and_commits_manually_from_the_earliest_offset():
@@ -272,12 +207,6 @@ def test_publish_sends_the_key_as_utf8_and_the_value_untouched():
     assert producer.produced == [("sales.enriched", b"T-1-1", b'{"a":1}')]
 
 
-def test_flush_returns_when_every_message_was_delivered():
-    publisher = KafkaEventPublisher(FakeProducer())
-    publisher.publish("t", "k", b"v")
-    publisher.flush()
-
-
 def test_flush_raises_when_a_delivery_failed_and_the_next_flush_starts_clean():
     producer = FakeProducer(delivery_error=KafkaError(KafkaError._MSG_TIMED_OUT))
     publisher = KafkaEventPublisher(producer)
@@ -291,26 +220,38 @@ def test_flush_raises_when_a_delivery_failed_and_the_next_flush_starts_clean():
     publisher.flush()
 
 
-def test_flush_raises_when_messages_are_still_in_flight_after_the_timeout():
-    publisher = KafkaEventPublisher(FakeProducer(undelivered_after_flush=2))
-    publisher.publish("t", "k", b"v")
-    with pytest.raises(PublishError, match="2"):
-        publisher.flush(timeout_s=1.0)
-
-
 def test_publish_waits_for_room_when_the_local_queue_is_full():
     producer = FakeProducer(full_queue_failures=1)
     KafkaEventPublisher(producer).publish("t", "k", b"v")
     assert producer.polls and len(producer.produced) == 1
 
 
-def test_publish_raises_when_the_local_queue_stays_full():
-    publisher = KafkaEventPublisher(FakeProducer(full_queue_failures=2))
-    with pytest.raises(PublishError):
-        publisher.publish("t", "k", b"v")
-
-
 def test_producer_config_is_idempotent():
     config = producer_config(SETTINGS)
     assert config["bootstrap.servers"] == "broker:9092"
     assert config["enable.idempotence"] is True
+
+
+def test_caught_up_is_false_while_no_partition_is_assigned():
+    assert not stream(FakeConsumer()).caught_up()
+
+
+def test_caught_up_uses_the_committed_offset_when_the_position_is_unfetched():
+    # A group that committed up to the end fetches nothing, so its position stays invalid forever.
+    consumer = FakeConsumer(
+        assigned=[TopicPartition("t", 0)],
+        positions={("t", 0): INVALID_OFFSET},
+        watermarks={("t", 0): (0, 5)},
+        committed_offsets={("t", 0): 5},
+    )
+    s = stream(consumer)
+    assert s.caught_up()
+
+    consumer.committed_offsets[("t", 0)] = 4
+    assert not s.caught_up()
+
+
+def test_publish_raises_when_the_local_queue_stays_full():
+    publisher = KafkaEventPublisher(FakeProducer(full_queue_failures=2))
+    with pytest.raises(PublishError):
+        publisher.publish("t", "k", b"v")

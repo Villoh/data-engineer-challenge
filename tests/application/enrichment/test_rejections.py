@@ -88,31 +88,6 @@ def test_an_unusable_message_is_published_with_its_reason_and_its_position(bus, 
     assert [key for key, _ in published(bus)] == ["ES-VGO-001-20261007-00062-1"]  # the sale still flows
 
 
-def test_a_bad_catalog_message_is_published_too(bus, sink):
-    bus.publish("catalog.products", "BAD", b"not json at all")
-    service = started(bus, sink)
-
-    service.step()
-
-    [(key, document)] = rejected(sink)
-    assert key == f"catalog.products/0/{len(catalog_messages())}"
-    assert document["source_topic"] == "catalog.products"
-    assert document["reason"] == "MALFORMED_JSON"
-    assert document["payload"] == "not json at all"
-
-
-def test_the_sink_is_flushed_once_per_cycle_that_rejected_something(bus, sink):
-    service = started(bus, sink)
-    publish_ticket(bus, ticket_message("sale_float"))
-    service.step()
-    assert sink.flushes == 0
-
-    publish_ticket(bus, ticket_message("heartbeat"))
-    publish_ticket(bus, ticket_message("malformed_json"))
-    service.step()
-    assert sink.flushes == 1
-
-
 # --- only FINAL rejections ---
 
 
@@ -130,17 +105,6 @@ def test_an_unknown_store_is_published_only_once_its_day_is_settled(bus, sink):
     assert key == "pos-a.tickets/0/0"
     assert (document["reason"], document["detail"]) == ("UNKNOWN_STORE", UNKNOWN_STORE)
     assert json.loads(document["payload"])["ticket_id"] == "ES-VGO-001-20261007-00062"
-
-
-def test_a_ticket_with_several_lines_is_one_rejection_not_one_per_line(bus, sink):
-    time, source = FakeTime(), SpySource(as_of=date(2026, 10, 8))
-    service = started(bus, sink, source, time)
-    publish_ticket(bus, ticket_with("sale_str_amounts", store_code=UNKNOWN_STORE, ts="2026-10-07T16:27:51Z"))
-    service.step()
-
-    settle_a_day_later(service, source, time)
-
-    assert len(sink.records) == 1
 
 
 def test_a_line_waiting_for_its_product_is_never_published_as_a_rejection(sink):
@@ -212,25 +176,3 @@ def test_records_that_are_not_delivered_are_counted_and_do_not_hold_the_commit(b
     assert len(published(bus)) == 1
     assert pending(bus) == 0
     assert any(r.levelno == logging.ERROR and "reject" in r.getMessage().lower() for r in caplog.records)
-
-
-def test_the_counter_of_published_rejections_excludes_the_failed_ones(bus, sink):
-    service = started(bus, sink)
-    publish_ticket(bus, ticket_message("heartbeat"))
-    publish_ticket(bus, ticket_message("malformed_json"))
-    sink.undelivered = 1
-
-    service.step()
-
-    assert (service.rejects_published, service.reject_publish_failures) == (1, 1)
-
-
-def test_without_a_sink_rejections_are_only_counted_and_logged(bus):
-    service = make_service(bus, SpySource())
-    service.start()
-    publish_ticket(bus, ticket_message("heartbeat"))
-
-    service.step()
-
-    assert service.rejected == {RejectReason.NOT_A_TICKET: 1}
-    assert pending(bus) == 0

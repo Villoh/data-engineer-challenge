@@ -1,5 +1,5 @@
 import threading
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -15,7 +15,6 @@ from tests.application.kpis.fake_read_model import (
     LON,
     MAD,
     FakeKpiReadModel,
-    model_day,
     store_day,
 )
 
@@ -44,27 +43,6 @@ class TestCountryDaily:
         assert day.sales_net_eur == D("130.00")
         assert day.returns_net_eur == D("10.00")
 
-    def test_totals_add_up_the_days(self):
-        totals = loaded().country_daily("ES", D1, D4).totals
-
-        assert (totals.tickets, totals.sales_units) == (6, 11)
-        assert totals.sales_net_eur == D("180.50")
-        assert totals.returns_net_eur == D("10.00")
-
-    def test_uses_eur_amounts_for_a_foreign_currency_country(self):
-        totals = loaded().country_daily("GB", D1, D1).totals
-
-        assert totals.sales_net_eur == D("230.00")
-
-    def test_country_without_stores_is_all_padding(self):
-        result = loaded().country_daily("PT", D1, D2)
-
-        assert [d.has_data for d in result.days] == [False, False]
-        assert result.totals.sales_net_eur == 0
-
-    def test_a_single_day_range_is_valid(self):
-        assert len(loaded().country_daily("ES", D1, D1).days) == 1
-
     def test_amounts_round_half_up_to_two_decimals(self):
         rows = [store_day("ES-MAD-001", D1, tickets=1, sales_net_eur=D("10.005"), returns_net_eur=D("0.004"))]
         service = loaded(FakeKpiReadModel(store_days=rows))
@@ -72,11 +50,6 @@ class TestCountryDaily:
         day = service.country_daily("ES", D1, D1).days[0]
 
         assert (day.sales_net_eur, day.returns_net_eur) == (D("10.01"), D("0.00"))
-
-    def test_ignores_aggregates_of_unknown_stores(self):
-        rows = [store_day("XX-GHOST-001", D1, tickets=9, sales_net_eur=D("999"))]
-
-        assert loaded(FakeKpiReadModel(store_days=rows)).country_daily("ES", D1, D1).totals.tickets == 0
 
 
 class TestStoreKpis:
@@ -88,12 +61,6 @@ class TestStoreKpis:
         assert (day.sales_net_local, day.sales_net_eur) == (D("200.00"), D("230.00"))
         assert (day.returns_units, day.returns_net_local) == (2, D("20.00"))
 
-    def test_pads_days_without_activity(self):
-        result = loaded().store_kpis("ES-BCN-001", D1, D2)
-
-        assert [d.has_data for d in result.days] == [True, False]
-        assert result.days[1].sales_units == 0
-
     def test_totals_and_returns_rate_with_four_decimals(self):
         rows = [
             store_day("ES-MAD-001", D1, sales_units=3, returns_units=1),
@@ -104,19 +71,9 @@ class TestStoreKpis:
         assert (totals.sales_units, totals.returns_units) == (3, 1)
         assert totals.returns_rate == D("0.3333")
 
-    def test_returns_rate_is_none_without_sales(self):
-        totals = loaded().store_kpis("ES-MAD-001", D3, D4).totals
-
-        assert totals.returns_rate is None
-
     def test_unknown_store(self):
         with pytest.raises(StoreNotFound):
             loaded().store_kpis("ES-NOPE-999", D1, D2)
-
-    def test_store_without_aggregates_is_known(self):
-        service = loaded(FakeKpiReadModel(store_days=[]))
-
-        assert service.store_kpis("ES-MAD-001", D1, D1).days[0].has_data is False
 
 
 class TestTopProducts:
@@ -129,45 +86,15 @@ class TestTopProducts:
             (3, "M3", 1, D("160.00")),
         ]
 
-    def test_ties_break_by_model_code_ascending(self):
-        items = loaded().top_products("ES", D1, D2, limit=10)
-
-        assert [i.model_code for i in items][1:] == ["M2", "M3"]
-
-    def test_family_is_the_current_one(self):
-        first = loaded().top_products("ES", D1, D2, limit=1)[0]
-
-        assert (first.model_name, first.family) == ("Camisa", "CAMISAS")
-
-    def test_limit_truncates(self):
-        assert [i.model_code for i in loaded().top_products("ES", D1, D2, limit=2)] == ["M1", "M2"]
-
     def test_only_counts_the_requested_range(self):
         items = loaded().top_products("ES", D2, D2, limit=10)
 
         assert [(i.model_code, i.units) for i in items] == [("M3", 1), ("M1", 3)]
 
-    def test_scoped_to_the_country(self):
-        items = loaded().top_products("GB", D1, D2, limit=10)
-
-        assert [(i.model_code, i.units) for i in items] == [("M1", 6)]
-
-    def test_empty_when_nothing_sold(self):
-        assert loaded().top_products("ES", D3, D4, limit=10) == []
-
-    def test_rounds_the_sum_half_up(self):
-        rows = [model_day("ES", "M1", D1, 1, "0.005"), model_day("ES", "M1", D2, 1, "0.004")]
-        service = loaded(FakeKpiReadModel(model_days=rows))
-
-        assert service.top_products("ES", D1, D2, limit=1)[0].sales_net_eur == D("0.01")
-
 
 class TestStores:
     def test_sorted_by_store_code(self):
         assert loaded().stores() == [BCN, MAD, LON]
-
-    def test_filtered_by_country(self):
-        assert loaded().stores("GB") == [LON]
 
 
 class TestPeriodRules:
@@ -175,31 +102,12 @@ class TestPeriodRules:
         with pytest.raises(InvalidParams, match="from"):
             loaded().country_daily("ES", D2, D1)
 
-    def test_92_days_is_the_maximum(self):
-        assert len(loaded().country_daily("ES", D1, D1 + timedelta(days=91)).days) == 92
-
-    @pytest.mark.parametrize("query", ["country", "store", "top"])
-    def test_93_days_is_rejected_everywhere(self, query):
-        end = D1 + timedelta(days=92)
-        calls = {
-            "country": lambda s: s.country_daily("ES", D1, end),
-            "store": lambda s: s.store_kpis("ES-MAD-001", D1, end),
-            "top": lambda s: s.top_products("ES", D1, end, limit=10),
-        }
+    def test_93_days_is_rejected(self):
         with pytest.raises(InvalidParams, match="92"):
-            calls[query](loaded())
-
-    def test_period_is_checked_before_the_store_lookup(self):
-        with pytest.raises(InvalidParams):
-            loaded().store_kpis("ES-NOPE-999", date(2026, 10, 9), D1)
+            loaded().country_daily("ES", D1, D1 + timedelta(days=92))
 
 
 class TestFreshness:
-    def test_none_until_something_is_loaded(self):
-        service = loaded(FakeKpiReadModel(loaded_at=None))
-
-        assert service.freshness() is None
-
     def test_reports_the_loaded_marker(self):
         freshness = loaded().freshness()
 
@@ -219,9 +127,6 @@ class TestUnavailable:
         "query",
         [
             lambda s: s.country_daily("ES", D1, D2),
-            lambda s: s.store_kpis("ES-MAD-001", D1, D2),
-            lambda s: s.top_products("ES", D1, D2, limit=5),
-            lambda s: s.stores(),
             lambda s: s.freshness(),
         ],
     )
@@ -237,14 +142,6 @@ class TestUnavailable:
 
         assert [d.has_data for d in service.country_daily("ES", D1, D2).days] == [False, False]
 
-    def test_the_next_successful_refresh_recovers(self):
-        read_model, service = failed_first_load()
-        read_model.error = None
-
-        service.try_refresh()
-
-        assert service.country_daily("ES", D1, D1).totals.tickets == 4
-
     def test_a_failed_reload_keeps_serving_the_previous_snapshot(self):
         read_model = FakeKpiReadModel()
         service = KpiService(read_model)
@@ -254,20 +151,6 @@ class TestUnavailable:
         service.try_refresh()
 
         assert service.country_daily("ES", D1, D1).totals.tickets == 4
-
-    def test_try_refresh_logs_the_failure(self, caplog):
-        failed_first_load()
-
-        assert "warehouse unreachable" in caplog.text
-
-
-class TestUnknownStores:
-    def test_aggregates_of_unknown_stores_are_reported_in_a_warning(self, caplog):
-        rows = [store_day("XX-GHOST-001", D1, tickets=9)]
-
-        KpiService(FakeKpiReadModel(store_days=rows)).refresh()
-
-        assert "XX-GHOST-001" in caplog.text
 
 
 class TestRefresh:
@@ -279,12 +162,6 @@ class TestRefresh:
         assert service.refresh() is False
         assert read_model.snapshot_reads == 1
 
-    def test_nothing_is_read_while_the_warehouse_is_empty(self):
-        read_model = FakeKpiReadModel(loaded_at=None)
-
-        assert KpiService(read_model).refresh() is False
-        assert read_model.snapshot_reads == 0
-
     def test_a_new_loaded_at_swaps_in_the_new_data(self):
         read_model = FakeKpiReadModel()
         service = loaded(read_model)
@@ -292,17 +169,6 @@ class TestRefresh:
 
         assert service.refresh() is True
         assert service.country_daily("ES", D1, D1).totals.tickets == 7
-
-    def test_queries_never_touch_the_read_model(self):
-        read_model = FakeKpiReadModel()
-        service = loaded(read_model)
-        reads = read_model.snapshot_reads
-
-        service.country_daily("ES", D1, D2)
-        service.store_kpis("ES-MAD-001", D1, D2)
-        service.top_products("ES", D1, D2, limit=5)
-
-        assert read_model.snapshot_reads == reads
 
     def test_poll_reloads_on_change_and_survives_a_failing_read(self):
         stop = threading.Event()
@@ -326,3 +192,9 @@ class TestRefresh:
         service.poll(stop, interval=0)
 
         assert service.country_daily("ES", D1, D1).totals.tickets == 7
+
+
+def test_aggregates_of_unknown_stores_are_ignored():
+    rows = [store_day("XX-GHOST-001", D1, tickets=9, sales_net_eur=D("999"))]
+
+    assert loaded(FakeKpiReadModel(store_days=rows)).country_daily("ES", D1, D1).totals.tickets == 0

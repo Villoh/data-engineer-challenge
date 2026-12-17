@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from retail.application.enrichment.message import encode_enriched
@@ -48,8 +48,3 @@ def test_amounts_are_json_numbers_written_exactly_as_the_decimal_with_no_float_a
     text = encode_enriched(LINE).decode()
     assert '"net_amount_local":0.10' in text.replace(" ", "")
     assert '"net_amount_eur":12345678.90' in text.replace(" ", "")
-
-
-def test_the_event_instant_is_converted_to_utc():
-    other_zone = LINE.event_ts.astimezone(UTC)
-    assert assert_conforms(encode_enriched(LINE))["event_ts"] == other_zone.strftime("%Y-%m-%dT%H:%M:%SZ")

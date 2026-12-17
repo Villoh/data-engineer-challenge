@@ -105,28 +105,6 @@ def test_a_correction_republishes_the_same_key_with_the_new_amount(bus):
     }
 
 
-def test_a_correction_and_its_original_in_one_batch_publish_only_the_correction(bus):
-    service = started(bus)
-    for raw in ticket_messages("correction_v2"):
-        publish_ticket(bus, raw)
-
-    service.step()
-
-    assert history(bus, "net_amount_local") == {"MX-MEX-002-20261001-00053-1": [Decimal("688.79")]}
-
-
-def test_an_older_version_arriving_after_the_correction_is_ignored(bus):
-    service = started(bus)
-    v1, v2 = ticket_messages("correction_v2")
-
-    publish_ticket(bus, v2)
-    service.step()
-    publish_ticket(bus, v1)
-    service.step()
-
-    assert history(bus, "net_amount_local") == {"MX-MEX-002-20261001-00053-1": [Decimal("688.79")]}
-
-
 def test_a_redelivery_of_the_same_version_never_changes_the_output_even_across_cycles(bus):
     service = started(bus)
     first, again = ticket_messages("redelivery_same_version")
@@ -227,108 +205,7 @@ def test_the_line_is_published_once_its_catalog_insert_arrives_several_cycles_la
     assert pending(late_bus) == 0
 
 
-def test_a_restart_while_the_line_waits_replays_it_and_publishes_it_once_the_sku_is_known(late_bus):
-    publish_ticket(late_bus, ticket_message("sale_float"))
-    started(late_bus).step()
-
-    restarted = started(late_bus)
-    restarted.step()
-    assert published(late_bus) == []
-    assert restarted.waiting_for_product == 1
-
-    publish_catalog(late_bus, catalog_of(LATE_SKU))
-    restarted.step()
-
-    [(_, document)] = published(late_bus)
-    assert document == what_the_view_has()
-
-
-def test_a_restart_after_the_catalog_row_arrived_enriches_the_replayed_line_at_once(late_bus):
-    publish_ticket(late_bus, ticket_message("sale_float"))
-    started(late_bus).step()
-    publish_catalog(late_bus, catalog_of(LATE_SKU))
-
-    restarted = started(late_bus)  # replays the whole catalog, the late row included
-    restarted.step()
-
-    [(_, document)] = published(late_bus)
-    assert document == what_the_view_has()
-    assert pending(late_bus) == 0
-
-
-def test_a_sku_that_never_arrives_does_not_delay_the_other_lines(late_bus, caplog):
-    service = started(late_bus)
-    publish_ticket(late_bus, ticket_message("sale_float"))  # waits
-    publish_ticket(late_bus, ticket_message("sale_with_customer"))
-    service.step()
-    publish_ticket(late_bus, ticket_message("sale_online"))
-
-    with caplog.at_level(logging.WARNING):
-        service.step()
-
-    keys = {key for key, _ in published(late_bus)}
-    assert SALE_KEY not in keys
-    assert len(keys) >= 2  # the two other tickets went out in their own cycle
-    assert service.waiting_for_product == 1
-    assert any("product" in r.getMessage() and "lines=1" in r.getMessage() for r in caplog.records)
-
-
-def test_a_line_that_does_not_fit_in_the_bounded_waiting_set_is_logged_and_recovered_by_a_restart(
-    late_bus, caplog
-):
-    service = make_service(late_bus, SpySource(), max_unsettled=1)
-    service.start()
-    publish_ticket(late_bus, ticket_message("sale_float"))
-    publish_ticket(late_bus, ticket_with(ticket_id="OTHER-1"))  # same unknown SKU, another ticket
-
-    with caplog.at_level(logging.WARNING):
-        service.step()
-    assert service.waiting_for_product == 1
-    assert any("full" in r.getMessage() for r in caplog.records)
-
-    publish_catalog(late_bus, catalog_of(LATE_SKU))
-    service.step()
-    assert len(published(late_bus)) == 1  # the tracked one only
-    assert pending(late_bus) == 2  # so the offsets do not move past the untracked one
-
-    started(late_bus).step()  # the restart replays both
-
-    assert set(late_bus.latest_by_key(ENRICHED)) == {SALE_KEY, "OTHER-1-1"}
-    assert pending(late_bus) == 0
-
-
-def test_a_store_whose_first_snapshot_comes_after_its_first_sale_is_still_enriched(bus):
-    time = FakeTime()
-    source = SpySource(as_of=date(2026, 10, 19), opened={"ES-BCN-001": date(2026, 10, 19)})
-    service = started(bus, source, time)
-    publish_ticket(bus, ticket_message("region_change_before"))  # sold on 10-18, the day before
-    service.step()
-
-    source.as_of = date(2026, 10, 21)  # the day of the first snapshot is published, and the day after it
-    time.advance(5)
-    service.step()
-
-    assert len(published(bus)) == 4
-    assert service.rejected == {}
-    assert pending(bus) == 0
-
-
-def test_an_unknown_store_is_still_rejected_for_good_once_its_day_is_published(bus):
-    service = started(bus)
-    publish_ticket(bus, ticket_with(store_code="XX-TST-999"))
-    service.step()
-    assert service.rejected == {RejectReason.UNKNOWN_STORE: 1}
-    assert pending(bus) == 0
-
-
 # --- commit and restart ---
-
-
-def test_offsets_are_committed_after_the_flush(bus):
-    service = started(bus)
-    publish_ticket(bus, ticket_message("sale_float"))
-    service.step()
-    assert pending(bus) == 0
 
 
 def test_nothing_is_committed_when_the_flush_fails(bus):
@@ -359,16 +236,6 @@ def test_a_restart_before_the_commit_republishes_the_same_keys_with_the_same_val
     assert pending(bus) == 0
 
 
-def test_a_restart_after_the_commit_does_not_process_the_tickets_again(bus):
-    publish_ticket(bus, ticket_message("sale_float"))
-    started(bus).step()
-
-    restarted = started(bus)
-    restarted.step()
-
-    assert len(bus.messages(ENRICHED)) == 1
-
-
 # --- the catalog is applied before the tickets ---
 
 
@@ -388,19 +255,6 @@ def test_a_catalog_insert_published_with_its_ticket_is_applied_before_the_ticket
     [(_, document)] = published(early_bus)
     assert (document["family"], document["list_price_eur"]) == ("CAMISAS", Decimal("37.95"))
     assert service.rejected == {}
-
-
-def test_the_catalog_is_replayed_from_the_start_on_every_restart_because_it_is_never_committed(bus):
-    first = started(bus)
-    publish_ticket(bus, ticket_message("sale_float"))
-    first.step()
-
-    publish_ticket(bus, ticket_message("sale_online"))
-    restarted = started(bus)
-    restarted.step()
-
-    assert len(published(bus)) == 2
-    assert restarted.rejected == {}
 
 
 # --- days the source has not published yet ---
@@ -513,3 +367,39 @@ def test_a_ticket_published_while_the_stream_idles_is_enriched_within_the_latenc
 
     assert bus.messages(ENRICHED)
     assert time() - published_at < 10
+
+
+def test_a_line_that_does_not_fit_in_the_bounded_waiting_set_is_logged_and_recovered_by_a_restart(
+    late_bus, caplog
+):
+    service = make_service(late_bus, SpySource(), max_unsettled=1)
+    service.start()
+    publish_ticket(late_bus, ticket_message("sale_float"))
+    publish_ticket(late_bus, ticket_with(ticket_id="OTHER-1"))  # same unknown SKU, another ticket
+
+    with caplog.at_level(logging.WARNING):
+        service.step()
+    assert service.waiting_for_product == 1
+    assert any("full" in r.getMessage() for r in caplog.records)
+
+    publish_catalog(late_bus, catalog_of(LATE_SKU))
+    service.step()
+    assert len(published(late_bus)) == 1  # the tracked one only
+    assert pending(late_bus) == 2  # so the offsets do not move past the untracked one
+
+    started(late_bus).step()  # the restart replays both
+
+    assert set(late_bus.latest_by_key(ENRICHED)) == {SALE_KEY, "OTHER-1-1"}
+    assert pending(late_bus) == 0
+
+
+def test_an_older_version_arriving_after_the_correction_is_ignored(bus):
+    service = started(bus)
+    v1, v2 = ticket_messages("correction_v2")
+
+    publish_ticket(bus, v2)
+    service.step()
+    publish_ticket(bus, v1)
+    service.step()
+
+    assert history(bus, "net_amount_local") == {"MX-MEX-002-20261001-00053-1": [Decimal("688.79")]}

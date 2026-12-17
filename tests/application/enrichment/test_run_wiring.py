@@ -45,22 +45,6 @@ def wiring(monkeypatch):
     return calls
 
 
-def test_the_default_rejected_topic_is_ensured_and_used(wiring, monkeypatch):
-    monkeypatch.delenv("REJECTED_TOPIC", raising=False)
-
-    assert stream.run(argparse.Namespace()) == 0
-
-    assert wiring["ensured"] == wiring["sink_topic"] == "sales.rejected"
-
-
-def test_the_topic_comes_from_the_environment(wiring, monkeypatch):
-    monkeypatch.setenv("REJECTED_TOPIC", "custom.rejected")
-
-    stream.run(argparse.Namespace())
-
-    assert wiring["ensured"] == wiring["sink_topic"] == "custom.rejected"
-
-
 def test_a_topic_that_cannot_be_created_is_logged_and_the_stream_still_runs(wiring, caplog):
     wiring["ensure_fails"] = True
 

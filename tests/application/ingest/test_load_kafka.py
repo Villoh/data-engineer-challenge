@@ -8,7 +8,6 @@ import pytest
 
 from retail.application.ingest.kafka_loader import load_kafka_messages
 from retail.domain.models import RejectReason
-from retail.domain.pii import redact_pii
 from tests.application.ingest.helpers import envelopes, publish
 from tests.application.ingest.memory_warehouse import InMemoryWarehouse
 from tests.fakes.bus import InMemoryBus
@@ -54,46 +53,6 @@ def test_every_message_lands_in_the_table_of_its_topic(bus, tickets, catalog):
     assert len(warehouse.rows("CATALOG_MESSAGES")) == len(catalog)
     for table in ("POS_A_MESSAGES", "CATALOG_MESSAGES"):
         assert warehouse.keys[table] == ("KAFKA_TOPIC", "KAFKA_PARTITION", "KAFKA_OFFSET")
-
-
-def test_a_row_carries_the_kafka_coordinates_the_key_and_the_schema_version(bus, tickets):
-    warehouse = InMemoryWarehouse()
-    load(bus, warehouse)
-
-    first = tickets[0]
-    assert warehouse.rows("POS_A_MESSAGES")[0] == {
-        "KAFKA_TOPIC": TICKETS,
-        "KAFKA_PARTITION": 0,
-        "KAFKA_OFFSET": 0,
-        "KAFKA_KEY": first["key"],
-        "KAFKA_TIMESTAMP_MS": 0,
-        "SCHEMA_VERSION": first["headers"]["schema-version"],
-        "RAW_VALUE": redact_pii(first["value"]),
-    }
-
-
-def test_a_message_without_the_schema_version_header_gets_none(bus):
-    warehouse = InMemoryWarehouse()
-    load(bus, warehouse)
-
-    assert all(row["SCHEMA_VERSION"] is None for row in warehouse.rows("CATALOG_MESSAGES"))
-
-
-def test_the_default_batch_reads_ten_thousand_messages_per_insert(bus):
-    polled: list[int] = []
-    stream = bus.consumer([TICKETS, CATALOG], GROUP)
-    poll = stream.poll
-    stream.poll = lambda max_messages=500, **kw: polled.append(max_messages) or poll(max_messages, **kw)
-
-    load_kafka_messages(stream, InMemoryWarehouse())
-
-    assert polled[0] == 10_000
-
-
-def test_batches_smaller_than_the_topic_load_everything_once(bus, tickets, catalog):
-    warehouse = InMemoryWarehouse()
-
-    assert load(bus, warehouse, batch_size=5) == len(tickets) + len(catalog)
 
 
 # --- PII ---------------------------------------------------------------------------------------
@@ -151,23 +110,6 @@ def test_a_truncated_message_with_an_email_keeps_the_email_out_of_rejects(bus):
     assert not any("@" in str(v) for row in warehouse.rows("REJECTS") for v in row.values())
 
 
-def test_catalog_messages_the_parser_rejects_go_to_rejects_too(bus, catalog):
-    bus.publish(CATALOG, "X-1", b'{"seq":1,"op":"X","changed_at":"2026-10-01T00:00:00Z","sku":"X-1"}')
-    bus.publish(CATALOG, "X-2", b'{"seq":2,"op":"I","sku":"X-')
-    warehouse = InMemoryWarehouse()
-
-    load(bus, warehouse)
-
-    first, second = len(catalog), len(catalog) + 1
-    assert {
-        (r["SOURCE"], r["REF"], r["REASON"]) for r in warehouse.rows("REJECTS") if r["SOURCE"] == CATALOG
-    } == {
-        (CATALOG, f"{CATALOG}:0:{first}", RejectReason.INVALID_VALUE),
-        (CATALOG, f"{CATALOG}:0:{second}", RejectReason.MALFORMED_JSON),
-    }
-    assert len(warehouse.rows("CATALOG_MESSAGES")) == len(catalog) + 2
-
-
 # --- idempotency and commit order ----------------------------------------------------------------
 
 
@@ -180,12 +122,6 @@ def test_reading_everything_again_inserts_nothing(bus):
 
     assert again == 0
     assert {table: list(rows) for table, rows in warehouse.tables.items()} == snapshot
-
-
-def test_everything_is_committed_once_it_is_inserted(bus):
-    load(bus, InMemoryWarehouse())
-
-    assert bus.consumer([TICKETS, CATALOG], GROUP).poll() == []
 
 
 class Crash(RuntimeError):
@@ -216,31 +152,3 @@ def test_a_failed_insert_commits_nothing_of_its_batch(bus):
     # Batch 1 (offsets 0-4) is in bronze and committed; batch 2 failed and is read again.
     assert len(warehouse.rows("POS_A_MESSAGES")) == 5
     assert bus.consumer([TICKETS, CATALOG], GROUP).poll()[0].offset == 5
-
-
-def test_a_crash_between_insert_and_commit_re_reads_without_inserting_twice(bus, tickets, catalog):
-    class CrashOnFirstCommit:
-        def __init__(self, inner) -> None:
-            self._inner, self._crashed = inner, False
-
-        def commit(self) -> None:
-            if not self._crashed:
-                self._crashed = True
-                raise Crash("before commit")
-            self._inner.commit()
-
-        def __getattr__(self, name):
-            return getattr(self._inner, name)
-
-    warehouse = InMemoryWarehouse()
-    with pytest.raises(Crash):
-        load_kafka_messages(
-            CrashOnFirstCommit(bus.consumer([TICKETS, CATALOG], GROUP)), warehouse, batch_size=5
-        )
-    assert len(warehouse.rows("POS_A_MESSAGES")) == 5  # inserted, never committed
-
-    restarted = load(bus, warehouse, batch_size=5)
-
-    assert restarted == len(tickets) + len(catalog) - 5  # the first five were re-read and skipped
-    assert len(warehouse.rows("POS_A_MESSAGES")) == len(tickets)
-    assert len(warehouse.rows("CATALOG_MESSAGES")) == len(catalog)

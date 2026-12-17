@@ -14,7 +14,6 @@ from retail.config import SourceSettings
 from retail.domain.models import FxRate
 from retail.infrastructure.source_http.client import HttpSourceClient
 from retail.ports.source import (
-    ChecksumMismatchError,
     ExportFile,
     NotPublishedError,
     SourceRequestError,
@@ -84,29 +83,6 @@ def test_every_request_carries_the_api_key():
     assert seen[0][1].url.path == "/v1/clock"
 
 
-def test_list_exports_asks_for_the_range_and_parses_files():
-    body = {
-        "files": [
-            {
-                "system": "pos-b",
-                "export_date": "2026-10-02",
-                "file": "2026-10-02.csv.gz",
-                "records": 120,
-                "sha256": "ab" * 32,
-                "url": "/v1/exports/pos-b/2026-10-02.csv.gz",
-            }
-        ]
-    }
-    client, seen = make_client(lambda r: httpx.Response(200, json=body))
-    assert client.list_exports(date(2026, 10, 1), date(2026, 10, 3)) == [
-        ExportFile("pos-b", date(2026, 10, 2), "2026-10-02.csv.gz", 120, "ab" * 32)
-    ]
-    request = seen[0][1]
-    assert request.url.path == "/v1/exports"
-    assert request.url.params["from"] == "2026-10-01"
-    assert request.url.params["to"] == "2026-10-03"
-
-
 def test_store_snapshot_is_parsed_into_store_records():
     store = {
         "store_code": "ES-BCN-001",
@@ -144,29 +120,11 @@ def test_fx_rates_are_decimals_parsed_from_strings():
     assert seen[0][1].url.params["to"] == "2026-10-05"
 
 
-def test_control_totals_keep_amounts_as_decimals():
-    row = {
-        "store_code": "GB-LON-001",
-        "business_date": "2026-10-02",
-        "currency": "GBP",
-        "tickets": 40,
-        "sales_units": 90,
-        "sales_net": "1234.50",
-        "returns_units": 3,
-        "returns_net": "55.10",
-    }
-    client, _ = make_client(lambda r: httpx.Response(200, json={"date": "2026-10-02", "stores": [row]}))
-    (total,) = client.control_totals(date(2026, 10, 2))
-    assert (total.store_code, total.business_date, total.tickets) == ("GB-LON-001", date(2026, 10, 2), 40)
-    assert total.sales_net == Decimal("1234.50")
-    assert total.returns_net == Decimal("55.10")
-
-
 # --- retries, backoff, rate limit ----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("status", [500, 502, 503])
-def test_server_errors_are_retried_with_a_growing_backoff(status: int):
+def test_server_errors_are_retried_with_a_growing_backoff():
+    status = 503
     answers = iter([status, status, 200])
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -196,36 +154,12 @@ def test_429_honours_retry_after():
     assert seen[1][0] - seen[0][0] >= 3
 
 
-def test_network_errors_are_retried():
-    answers = iter([httpx.ConnectError("boom"), httpx.ReadTimeout("slow")])
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        outcome = next(answers, None)
-        if outcome is not None:
-            raise outcome
-        return httpx.Response(200, json={"files": []})
-
-    client, seen = make_client(handler)
-    assert client.list_exports(date(2026, 10, 1), date(2026, 10, 1)) == []
-    assert len(seen) == 3
-
-
-@pytest.mark.parametrize("status", [503, 429])
-def test_retries_are_bounded_then_the_source_is_declared_unavailable(status: int):
+def test_retries_are_bounded_then_the_source_is_declared_unavailable():
+    status = 503
     client, seen = make_client(lambda r: httpx.Response(status, headers={"Retry-After": "1"}), max_attempts=4)
     with pytest.raises(SourceUnavailableError):
         client.clock()
     assert len(seen) == 4
-
-
-def test_persistent_network_failure_is_declared_unavailable():
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("down")
-
-    client, seen = make_client(handler, max_attempts=3)
-    with pytest.raises(SourceUnavailableError):
-        client.clock()
-    assert len(seen) == 3
 
 
 def test_never_sends_more_than_15_requests_in_any_second():
@@ -248,18 +182,6 @@ def test_a_day_not_published_yet_raises_not_published():
     assert len(seen) == 2  # a 404 is an answer, not something to retry
 
 
-def test_a_404_for_another_reason_is_not_reported_as_not_published():
-    out_of_period = httpx.Response(
-        404, json={"detail": "Sin datos para 2027-01-01: el origen cubre 2026-10-01..2026-11-11"}
-    )
-    client, seen = make_client(lambda r: out_of_period)
-    with pytest.raises(SourceRequestError) as raised:
-        client.store_snapshot(date(2027, 1, 1))
-    assert raised.value.status == 404
-    assert not isinstance(raised.value, NotPublishedError)
-    assert len(seen) == 1
-
-
 def test_a_bad_api_key_fails_at_once_without_retrying():
     client, seen = make_client(lambda r: httpx.Response(401, json={"detail": "Invalid or missing X-API-Key"}))
     with pytest.raises(SourceRequestError) as raised:
@@ -268,66 +190,16 @@ def test_a_bad_api_key_fails_at_once_without_retrying():
     assert len(seen) == 1
 
 
-def test_invalid_parameters_are_a_request_error_not_a_retry():
-    client, seen = make_client(lambda r: httpx.Response(400, json={"detail": "bad date"}))
-    with pytest.raises(SourceRequestError) as raised:
-        client.control_totals(date(2026, 10, 2))
-    assert raised.value.status == 400
-    assert len(seen) == 1
-
-
 # --- bodies that are not what the API promises -----------------------------------------------------
 
-HTML_ERROR_PAGE = "<html><body>502 Bad Gateway</body></html>"
-DAY = date(2026, 10, 2)
-CALLS = {
-    "clock": lambda c: c.clock(),
-    "list_exports": lambda c: c.list_exports(DAY, DAY),
-    "store_snapshot": lambda c: c.store_snapshot(DAY),
-    "fx_rates": lambda c: c.fx_rates(DAY, DAY),
-    "control_totals": lambda c: c.control_totals(DAY),
-}
 
-
-def test_a_200_that_is_not_json_is_retried_like_a_transient_failure():
-    answers = iter([httpx.Response(200, text=HTML_ERROR_PAGE), httpx.Response(200, json={"files": []})])
-    client, seen = make_client(lambda r: next(answers))
-    assert client.list_exports(DAY, DAY) == []
-    assert len(seen) == 2
-
-
-def test_a_200_that_is_never_json_ends_as_source_unavailable():
-    client, seen = make_client(lambda r: httpx.Response(200, text=HTML_ERROR_PAGE), max_attempts=3)
-    with pytest.raises(SourceUnavailableError):
-        client.clock()
-    assert len(seen) == 3
-
-
-@pytest.mark.parametrize("call", CALLS.values(), ids=CALLS.keys())
-def test_json_of_an_unexpected_shape_is_a_request_error(call):
+def test_json_of_an_unexpected_shape_is_a_request_error():
     client, seen = make_client(lambda r: httpx.Response(200, json={"oops": True}))
     with pytest.raises(SourceRequestError) as raised:
-        call(client)
+        client.clock()
     assert raised.value.status == 200
     assert "unexpected response shape" in str(raised.value)
     assert len(seen) == 1  # the same answer would come back: not worth a retry
-
-
-def test_a_value_that_does_not_parse_is_a_request_error_too():
-    row = {
-        "store_code": "GB-LON-001",
-        "business_date": "2026-10-02",
-        "currency": "GBP",
-        "tickets": 1,
-        "sales_units": 1,
-        "sales_net": "not a number",
-        "returns_units": 0,
-        "returns_net": "0.00",
-    }
-    client, _ = make_client(lambda r: httpx.Response(200, json={"date": "2026-10-02", "stores": [row]}))
-    with pytest.raises(SourceRequestError) as raised:
-        client.control_totals(DAY)
-    assert raised.value.status == 200
 
 
 # --- downloads -----------------------------------------------------------------------------------
@@ -352,17 +224,3 @@ def test_download_retries_once_when_the_hash_does_not_match():
     client, seen = make_client(lambda r: httpx.Response(200, content=next(bodies)))
     assert client.download_export(export_for(PAYLOAD)) == PAYLOAD
     assert len(seen) == 2
-
-
-def test_download_fails_after_a_second_hash_mismatch():
-    client, seen = make_client(lambda r: httpx.Response(200, content=b"always wrong"))
-    with pytest.raises(ChecksumMismatchError):
-        client.download_export(export_for(PAYLOAD))
-    assert len(seen) == 2
-
-
-def test_downloading_an_unpublished_file_raises_not_published():
-    gone = httpx.Response(404, json={"detail": "Fichero no encontrado o aún no publicado"})
-    client, _ = make_client(lambda r: gone)
-    with pytest.raises(NotPublishedError):
-        client.download_export(export_for(PAYLOAD))

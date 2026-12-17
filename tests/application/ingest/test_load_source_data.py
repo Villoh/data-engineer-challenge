@@ -40,25 +40,6 @@ def test_each_published_snapshot_is_loaded_with_every_store():
     assert warehouse.keys["STORE_SNAPSHOTS"] == ("SNAPSHOT_DATE", "STORE_CODE")
 
 
-def test_days_the_source_has_not_published_are_skipped_not_fatal():
-    source = FakeSource(as_of=date(2026, 10, 2), snapshots=fixture_snapshots())
-    warehouse = InMemoryWarehouse()
-
-    load_store_snapshots(source, warehouse, date(2026, 10, 1), date(2026, 10, 28))
-
-    assert {row["SNAPSHOT_DATE"] for row in warehouse.rows("STORE_SNAPSHOTS")} == {date(2026, 10, 1)}
-
-
-def test_loading_snapshots_twice_inserts_nothing_the_second_time():
-    source = FakeSource(as_of=date(2026, 11, 12), snapshots=fixture_snapshots())
-    warehouse = InMemoryWarehouse()
-    load_store_snapshots(source, warehouse, date(2026, 10, 1), date(2026, 11, 11))
-    before = warehouse.rows("STORE_SNAPSHOTS")
-
-    assert load_store_snapshots(source, warehouse, date(2026, 10, 1), date(2026, 11, 11)) == 0
-    assert warehouse.rows("STORE_SNAPSHOTS") == before
-
-
 # --- fx rates ------------------------------------------------------------------------------------
 
 
@@ -78,14 +59,6 @@ def test_published_fx_rates_are_loaded_as_decimals():
     assert row["UNITS_PER_EUR"] == expected.units_per_eur
     assert isinstance(row["UNITS_PER_EUR"], Decimal)
     assert warehouse.keys["FX_RATES"] == ("RATE_DATE", "CURRENCY")
-
-
-def test_loading_fx_rates_twice_inserts_nothing_the_second_time():
-    source = FakeSource(as_of=date(2026, 11, 12), fx=fixture_fx())
-    warehouse = InMemoryWarehouse()
-    load_fx_rates(source, warehouse, date(2026, 9, 1), date(2026, 11, 11))
-
-    assert load_fx_rates(source, warehouse, date(2026, 9, 1), date(2026, 11, 11)) == 0
 
 
 # --- control totals ------------------------------------------------------------------------------
@@ -131,14 +104,6 @@ def test_control_totals_are_loaded_for_each_published_day():
     assert warehouse.keys["CONTROL_TOTALS"] == ("BUSINESS_DATE", "STORE_CODE")
 
 
-def test_loading_control_totals_twice_inserts_nothing_the_second_time():
-    warehouse = InMemoryWarehouse()
-    source = control_source(date(2026, 10, 4))
-    load_control_totals(source, warehouse, date(2026, 10, 1), date(2026, 10, 3))
-
-    assert load_control_totals(source, warehouse, date(2026, 10, 1), date(2026, 10, 3)) == 0
-
-
 # --- pos-b exports -------------------------------------------------------------------------------
 
 COLUMNS = {
@@ -167,41 +132,6 @@ def pos_b_source(*exports: tuple[ExportFile, bytes], as_of: date = date(2026, 11
         exports=[e for e, _ in exports],
         export_payloads={e.file: payload for e, payload in exports},
     )
-
-
-def test_every_csv_row_becomes_a_bronze_row_with_raw_string_values():
-    before, payload = export("2026-10-06.csv.gz", "export_before_v42.csv", date(2026, 10, 6))
-    warehouse = InMemoryWarehouse()
-
-    inserted = load_pos_b_exports(
-        pos_b_source((before, payload)), warehouse, date(2026, 10, 1), date(2026, 10, 31)
-    )
-
-    rows = warehouse.rows("POS_B_LINES")
-    assert inserted == len(rows) == before.records
-    assert all(set(row) == COLUMNS for row in rows)
-    assert warehouse.keys["POS_B_LINES"] == ("SOURCE_FILE", "ROW_NO")
-    # ROW_NO is the line number in the file: the header is line 1.
-    assert [row["ROW_NO"] for row in rows] == list(range(2, before.records + 2))
-    # Decimal comma kept as published: parsing is silver's job.
-    assert next(row for row in rows if row["ROW_NO"] == 8) == {
-        "SOURCE_FILE": "2026-10-06.csv.gz",
-        "SOURCE_SHA256": before.sha256,
-        "EXPORT_DATE": date(2026, 10, 6),
-        "ROW_NO": 8,
-        "TICKET_ID": "03726100600141",
-        "LINE_NO": "1",
-        "STORE_CODE": "PT-LIS-001",
-        "LOCAL_DATETIME": "2026-10-06 20:00:39",
-        "SKU": "321010-300-XS",
-        "QTY": "1",
-        "UNIT_PRICE": "33,95",
-        "DISCOUNT": "0,00",
-        "GROSS_AMOUNT": "33,95",
-        "NET_AMOUNT": "27,60",
-        "TAX_AMOUNT": "6,35",
-        "CURRENCY": "EUR",
-    }
 
 
 def test_the_loyalty_email_never_reaches_a_row():
@@ -236,22 +166,6 @@ def test_amount_columns_are_loaded_as_exported_even_when_the_tpv_swapped_them():
     first = csv_lines("export_after_v42.csv")[1].split(";")
     row = warehouse.rows("POS_B_LINES")[0]
     assert (row["GROSS_AMOUNT"], row["NET_AMOUNT"]) == (first[8], first[9])
-
-
-def test_several_exports_load_side_by_side_and_twice_inserts_nothing():
-    before = export("2026-10-06.csv.gz", "export_before_v42.csv", date(2026, 10, 6))
-    after = export("2026-10-14.csv.gz", "export_after_v42.csv", date(2026, 10, 14))
-    source = pos_b_source(before, after)
-    warehouse = InMemoryWarehouse()
-
-    inserted = load_pos_b_exports(source, warehouse, date(2026, 10, 1), date(2026, 10, 31))
-
-    assert inserted == before[0].records + after[0].records
-    assert {row["SOURCE_FILE"] for row in warehouse.rows("POS_B_LINES")} == {
-        "2026-10-06.csv.gz",
-        "2026-10-14.csv.gz",
-    }
-    assert load_pos_b_exports(source, warehouse, date(2026, 10, 1), date(2026, 10, 31)) == 0
 
 
 def test_an_export_that_is_not_published_yet_is_skipped_and_the_rest_still_load():

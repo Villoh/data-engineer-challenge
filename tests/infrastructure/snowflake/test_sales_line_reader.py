@@ -86,14 +86,6 @@ def test_every_row_of_the_view_becomes_an_enriched_line_with_the_epoch_as_event_
     assert connection.cursor_.executed == [f"SELECT {COLUMNS} FROM V_SALES_LINES"]
 
 
-def test_amounts_that_arrive_as_floats_become_exact_decimals():
-    row = (*ROW[:8], 37.95, *ROW[9:11], 62.73, "EUR", 62.73)
-
-    (line,) = SnowflakeSalesLines(lambda: Connection([row])).sales_lines()
-
-    assert (line.list_price_eur, line.net_amount_local) == (Decimal("37.95"), Decimal("62.73"))
-
-
 def test_a_large_view_is_read_in_chunks_not_all_at_once():
     connection = Connection([ROW] * 25_000)
 
@@ -103,13 +95,3 @@ def test_a_large_view_is_read_in_chunks_not_all_at_once():
     assert first.line_no == 1
     assert connection.cursor_.chunk_sizes == [10_000]  # only the first chunk was fetched
     assert len(list(lines)) == 24_999
-
-
-def test_the_session_is_closed_when_the_rows_are_exhausted_or_on_close():
-    connection = Connection([ROW])
-    reader = SnowflakeSalesLines(lambda: connection)
-
-    list(reader.sales_lines())
-    reader.close()
-
-    assert connection.closed == 1

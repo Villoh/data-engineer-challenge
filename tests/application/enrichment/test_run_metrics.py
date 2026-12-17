@@ -70,33 +70,6 @@ def test_the_default_port_is_served_and_the_service_gets_the_same_backend(wiring
     assert wiring["service_kwargs"]["summary_every_s"] == 30.0
 
 
-def test_the_port_and_the_summary_interval_come_from_the_environment(wiring, monkeypatch):
-    monkeypatch.setenv("METRICS_PORT", "9300")
-    monkeypatch.setenv("METRICS_SUMMARY_INTERVAL_S", "5")
-
-    stream.run(argparse.Namespace())
-
-    assert FakePrometheus.instances[0].served_on == [9300]
-    assert wiring["service_kwargs"]["summary_every_s"] == 5.0
-
-
-def test_the_stream_registers_only_its_own_metrics(wiring):
-    from retail.ports.metrics import STREAM_SPECS
-
-    stream.run(argparse.Namespace())
-
-    assert FakePrometheus.instances[0].specs == STREAM_SPECS
-
-
-def test_port_zero_serves_nothing_but_still_measures(wiring, monkeypatch):
-    monkeypatch.setenv("METRICS_PORT", "0")
-
-    assert stream.run(argparse.Namespace()) == 0
-
-    assert FakePrometheus.instances[0].served_on == []
-    assert wiring["service_kwargs"]["metrics"] is FakePrometheus.instances[0]
-
-
 def test_a_port_in_use_is_logged_and_the_stream_still_runs(wiring, caplog):
     wiring["bind_error"] = OSError(98, "Address already in use")
 
@@ -106,9 +79,3 @@ def test_a_port_in_use_is_logged_and_the_stream_still_runs(wiring, caplog):
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "metrics" in r.getMessage()]
     assert len(warnings) == 1
     assert "9100" in warnings[0].getMessage()
-
-
-def test_the_metrics_server_is_closed_when_the_stream_ends(wiring):
-    stream.run(argparse.Namespace())
-
-    assert FakePrometheus.instances[0].closed

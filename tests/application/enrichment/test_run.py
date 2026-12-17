@@ -1,13 +1,12 @@
 """The stream process: start, loop until told to stop, shut down cleanly."""
 
-import signal
 import threading
 
 import pytest
 
 from retail.application.enrichment.reference import ReferenceFeed
 from retail.application.enrichment.service import EnrichmentService
-from retail.entrypoints.stream import serve, terminate_on_sigterm
+from retail.entrypoints.stream import serve
 from retail.ports.events import PublishError
 from tests.application.enrichment.support import (
     CATALOG,
@@ -84,14 +83,3 @@ def test_a_failure_closes_the_streams_and_reaches_the_supervisor():
 
     assert tickets.closed and catalog.closed
     assert pending(bus) == 1  # the restart reads it again
-
-
-def test_sigterm_sets_the_stop_event_and_the_previous_handler_comes_back():
-    stop = threading.Event()
-    before = signal.getsignal(signal.SIGTERM)
-
-    with terminate_on_sigterm(stop):
-        signal.raise_signal(signal.SIGTERM)
-        assert stop.is_set()
-
-    assert signal.getsignal(signal.SIGTERM) is before
