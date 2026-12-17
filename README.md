@@ -74,7 +74,7 @@ Medido con el dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV 
 - `make reconcile`: **OK**. Vista y topic idénticos (338.413 líneas del TPV nuevo, 0 diferencias de campo) y gold = control totales del origen en los 42 días.
 - La API devuelve exactamente los control totales de una tienda y de un país, y los errores son `application/problem+json`.
 - `make selfcheck` 14/14 y `make test` en contenedor.
-- Tests: 980 de Python (dominio, casos de uso, contrato OpenAPI y JSON Schema, arquitectura, fixtures), 272 del dashboard y 182 de dbt ejecutados contra Snowflake real (52 unitarios + 130 de datos).
+- Tests: 431 de Python (dominio, casos de uso, contrato OpenAPI y JSON Schema, arquitectura, fixtures), 117 del dashboard y 182 de dbt ejecutados contra Snowflake real (52 unitarios + 130 de datos).
 - Ejecutar el SQL en Snowflake de verdad encontró un fallo que ninguna prueba offline veía: `last_value … ignore nulls` sin ventana explícita abarca toda la partición y daba a cada día la última cotización.
 
 ## Qué he dejado fuera

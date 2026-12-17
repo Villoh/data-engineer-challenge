@@ -4,23 +4,25 @@ Cómo se comprueba que el resultado es correcto, cómo reproducirlo y qué núme
 
 ## Tests por nivel
 
-Recuento con `uv run pytest --collect-only -q` en esta rama: **980 tests** se ejecutan por defecto y 15 se omiten (los marcados `snowflake` o `kafka`). Pasan en unos 40 s en el host (los de `tests/scripts` ejecutan scripts de shell reales).
+Recuento con `uv run pytest --collect-only -q` en esta rama: **431 tests** se ejecutan por defecto y 15 se omiten (los marcados `snowflake` o `kafka`). Pasan en unos 22 s en el host.
+
+La suite es corta a propósito: cada test fija una regla del dominio, un caso sucio del dato, un contrato o un fallo real que se encontró con datos reales. No se cuenta por cantidad: la cobertura de líneas y ramas de `src/retail` es del 96,6 %, y la prueba fuerte es `make reconcile`, que compara la vista, el topic y los totales de control.
 
 | Nivel | Dónde | Tests | Qué fija | Necesita |
 |---|---|---|---|---|
-| Unitarios | `tests/unit/` | 251 | Reglas de dominio puras: tickets, versiones, calendario, FX, SCD2, enriquecimiento, PII, reconcile | Nada |
-| Casos de uso | `tests/application/` | 223 | Ingesta, stream y reconcile con dobles en memoria | Nada |
-| Infraestructura | `tests/infrastructure/` | 130 | Adaptadores de Snowflake, Kafka, HTTP y dbt contra clientes falsos | Nada |
-| Contrato | `tests/contract/` | 161 | Cada respuesta de la API valida contra `contracts/serving-api.yaml`. El mensaje de `sales.enriched` valida contra su JSON Schema en `tests/application/enrichment/test_message.py` | Nada |
-| Arquitectura y utilidades | `tests/test_*.py` | 90 | `lint-imports`, herencia de puertos, CLI, configuración, fixtures, hook de commits | Nada |
-| Scripts | `tests/scripts/` | 95 | `scripts/e2e.sh` contra un origen falso y órdenes simuladas, y la prueba de equivalencia incremental | Nada |
-| dbt sin conexión | `dbt/project_tests/` | 30 | DDL contra bronze.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
+| Unitarios | `tests/unit/` | 111 | Reglas de dominio puras: tickets, versiones, calendario, FX, SCD2, enriquecimiento, PII, reconcile | Nada |
+| Casos de uso | `tests/application/` | 108 | Ingesta, stream y reconcile con dobles en memoria | Nada |
+| Infraestructura | `tests/infrastructure/` | 64 | Adaptadores de Snowflake, Kafka, HTTP y dbt contra clientes falsos | Nada |
+| Contrato | `tests/contract/` | 65 | Cada respuesta de la API valida contra `contracts/serving-api.yaml`. El mensaje de `sales.enriched` valida contra su JSON Schema en `tests/application/enrichment/test_message.py` | Nada |
+| Arquitectura y utilidades | `tests/test_*.py` | 45 | `lint-imports`, herencia de puertos, CLI, configuración, fixtures, hook de commits | Nada |
+| Scripts | `tests/scripts/` | 23 | `scripts/e2e.sh` contra un origen falso y órdenes simuladas, y la prueba de equivalencia incremental | Nada |
+| dbt sin conexión | `dbt/project_tests/` | 15 | DDL contra bronze.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
 | Integración Snowflake | `tests/integration/snowflake/` | 7 | Cargador, idempotencia, 50.000 filas, `dbt run` en un esquema propio con sufijo aleatorio | Credenciales `SNOWFLAKE_*` |
 | Integración Kafka | `tests/integration/kafka/` | 3 | Publicar, consumir, confirmar y reanudar contra un Redpanda desechable | Docker |
 | dbt contra Snowflake | `dbt/` | 35 unitarios y 130 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
 | Dashboard | `web/src/` | 217 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
 
-La suma de los niveles que se ejecutan por defecto es 980; con los 15 de integración, 995. Los 272 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
+La suma de los niveles que se ejecutan por defecto es 431; con los 15 de integración, 446. Los 117 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
 
 ```bash
 make test                                   # en contenedor: pytest -q && lint-imports
@@ -98,7 +100,7 @@ Dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV legacy), simul
 | `make reconcile` | **OK**: vista y topic idénticos (338.413 líneas del TPV nuevo, 0 diferencias de campo) y gold igual a los totales de control en los 42 días |
 | API frente a totales de control | Devuelve exactamente los totales de una tienda y de un país; los errores son `application/problem+json` |
 | `make selfcheck` | 14/14 |
-| Tests de Python | ~630 en el README; 980 por defecto en esta rama |
+| Tests de Python | ~630 en el README; 431 por defecto en esta rama |
 | Tests del dashboard | 87 |
 | Tests de dbt contra Snowflake | 165 (35 unitarios y 130 de datos) |
 | k6, 840.000 filas sintéticas, 4 workers | p95 79 ms, 0 % de errores |
