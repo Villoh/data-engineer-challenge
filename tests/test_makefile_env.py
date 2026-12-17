@@ -16,11 +16,13 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_environment_variable_beats_dotenv(tmp_path: Path) -> None:
-    (tmp_path / "Makefile").write_text((ROOT / "Makefile").read_text())
+    (tmp_path / "Makefile").write_text(
+        (ROOT / "Makefile").read_text() + "\nshow-url:\n\t@echo $(SOURCE_BASE_URL)\n"
+    )
     (tmp_path / ".env").write_text("SOURCE_BASE_URL=http://from-dotenv:3001\n")
 
     result = subprocess.run(
-        ["make", "-pn", "deploy"],
+        ["make", "show-url"],
         cwd=tmp_path,
         env={"PATH": os.environ["PATH"], "SOURCE_BASE_URL": "http://from-evaluator:3001"},
         capture_output=True,
@@ -28,4 +30,4 @@ def test_environment_variable_beats_dotenv(tmp_path: Path) -> None:
         check=False,
     )
 
-    assert "SOURCE_BASE_URL = http://from-evaluator:3001" in result.stdout
+    assert result.stdout.strip() == "http://from-evaluator:3001"

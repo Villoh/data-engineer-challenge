@@ -2,9 +2,11 @@
 # Cada objetivo delega en `python -m retail` o en docker compose; aquí no hay lógica.
 # Nuestros servicios viven en compose.app.yaml; el docker-compose.yaml del kit solo levanta origen y Kafka.
 
-# Values already in the environment win over .env (the evaluator passes its own SOURCE_BASE_URL and Kafka address).
-MAKEFLAGS += -e
--include .env
+# .env fills in what the environment does not set: a value already in the environment wins (the evaluator
+# passes its own SOURCE_BASE_URL and Kafka address). `include .env` would do the opposite.
+ifneq (,$(wildcard .env))
+$(foreach k,$(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env),$(if $(filter environment%,$(origin $(k))),,$(eval $(k) := $(shell sed -n 's/^$(k)=//p' .env | tail -n 1))))
+endif
 export
 
 APP := docker compose -f compose.app.yaml
