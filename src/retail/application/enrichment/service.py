@@ -5,9 +5,11 @@ Output is idempotent by key (ticket_id-line_no, the last message wins), so repla
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -20,13 +22,17 @@ from retail.domain.products import parse_catalog_change
 from retail.domain.tickets import parse_ticket
 from retail.domain.versioning import latest_versions
 from retail.ports import metrics as m
-from retail.ports.events import EventPublisher, EventStream, Message, PublishError
+from retail.ports.events import EventPublisher, EventStream, Message, PublishError, TopicReader
 from retail.ports.metrics import Metrics, NoOpMetrics
 from retail.ports.rejections import RejectionSink
 
 logger = logging.getLogger(__name__)
 
 type LineKey = tuple[str, int]
+type Version = tuple[int, datetime]  # (version, exported_at): the higher one wins
+
+# A sales.enriched message without version headers (an older build) counts as older than any line.
+_UNKNOWN_VERSION: Version = (0, datetime.min.replace(tzinfo=UTC))
 
 
 @dataclass(slots=True)
@@ -51,6 +57,28 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def _digest(value: bytes) -> bytes:
+    return hashlib.blake2b(value, digest_size=16).digest()
+
+
+def _version_headers(line: TicketLine) -> dict[str, bytes]:
+    return {"version": str(line.version).encode(), "exported_at": line.exported_at.isoformat().encode()}
+
+
+def _version_of(headers: Mapping[str, bytes]) -> Version:
+    try:
+        exported_at = datetime.fromisoformat(headers["exported_at"].decode())
+        version = int(headers["version"])
+    except (KeyError, ValueError):
+        return _UNKNOWN_VERSION
+    return (version, exported_at) if exported_at.tzinfo is not None else _UNKNOWN_VERSION
+
+
+def _line_key(key: bytes) -> LineKey | None:
+    ticket_id, _, line_no = key.decode().rpartition("-")
+    return (ticket_id, int(line_no)) if ticket_id and line_no.isdigit() else None
+
+
 # Reasons a line can wait for: reference data that may still arrive.
 _PENDING_REASONS = (RejectReason.UNKNOWN_PRODUCT, RejectReason.UNKNOWN_STORE, RejectReason.NO_FX_RATE)
 _CAUGHT_UP_EVERY_S = 5.0  # asking the broker for watermarks is a round trip: not on every cycle
@@ -65,6 +93,7 @@ class EnrichmentService:
         tickets: EventStream,
         catalog: EventStream,
         publisher: EventPublisher,
+        output: TopicReader,
         reference: ReferenceFeed,
         *,
         topic: str = "sales.enriched",
@@ -81,10 +110,14 @@ class EnrichmentService:
             publisher,
             reference,
         )
+        self._output = output
         self._topic, self._poll_timeout_s, self._max_unsettled = topic, poll_timeout_s, max_unsettled
-        # shortcut: one entry per line seen since start, ~100 bytes each; bound it (or use a changelog
-        # topic) if the stream must run for months over millions of lines.
-        self._versions: dict[LineKey, tuple[int, datetime]] = {}
+        # Per line: the highest version handled and a digest of the value last published. Rebuilt at start
+        # from sales.enriched itself (its headers), because the commit no longer replays every version.
+        # shortcut: memory and start time grow with the topic (~150 bytes per line; the read costs seconds
+        # for the dev dataset); move it to a compacted state topic keyed by line when that gets too big.
+        self._versions: dict[LineKey, Version] = {}
+        self._published_digest: dict[LineKey, bytes] = {}
         self._unsettled: dict[LineKey, _Unsettled] = {}
         self._overflowed = False
         self._rejections, self._clock = rejections, clock
@@ -112,8 +145,29 @@ class EnrichmentService:
         )
 
     def start(self) -> None:
+        self._restore_published()
         self._reference.load()
         self._apply_catalog()
+
+    def _restore_published(self) -> None:
+        """What sales.enriched already holds: per line, the version and value of its last message.
+
+        Publishes nothing. A line that was never published (pending) has no state: the replay rebuilds it.
+        """
+        started, messages = time.monotonic(), 0
+        for message in self._output.read_to_end(self._topic):
+            key = _line_key(message.key) if message.key else None
+            if key is None or message.value is None:
+                continue
+            messages += 1
+            self._versions[key] = _version_of(message.headers)
+            self._published_digest[key] = _digest(message.value)
+        logger.info(
+            "restored published lines=%d messages=%d seconds=%.1f",
+            len(self._published_digest),
+            messages,
+            time.monotonic() - started,
+        )
 
     def step(self) -> None:
         """One cycle. Offsets are committed after the flush, never past a line that may still change."""
@@ -177,8 +231,10 @@ class EnrichmentService:
         for line in latest_versions(refs):
             key = (line.ticket_id, line.line_no)
             handled = self._versions.get(key)
-            if handled is not None and handled >= (line.version, line.exported_at):
-                continue  # a redelivery or an older version than the one we already handled
+            if handled is not None and handled > (line.version, line.exported_at):
+                continue  # older than a version already handled or published, even before a restart
+            # The same version is evaluated again: it may have been published with data that has changed
+            # since (a restart). Publishing an identical value is skipped in _publish.
             self._versions[key] = (line.version, line.exported_at)
             self._unsettled.pop(key, None)
             item = _Unsettled(line, refs[line], now)
@@ -220,7 +276,12 @@ class EnrichmentService:
         return line.event_ts.date() + timedelta(days=1) < self._reference.as_of
 
     def _publish(self, line: EnrichedLine, *, first: bool, item: _Unsettled) -> None:
-        self._publisher.publish(self._topic, line.key, encode_enriched(line))
+        key, value = (line.ticket_id, line.line_no), encode_enriched(line)
+        digest = _digest(value)
+        if self._published_digest.get(key) == digest:
+            return  # the topic already holds this exact value (a redelivery, or a replay after a restart)
+        self._publisher.publish(self._topic, line.key, value, headers=_version_headers(item.line))
+        self._published_digest[key] = digest
         self.published += 1
         self._metrics.inc(m.STREAM_ENRICHED)
         if first and item.source.timestamp_ms > 0:

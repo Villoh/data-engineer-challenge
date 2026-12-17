@@ -20,6 +20,7 @@ from retail.infrastructure.kafka import (
     kafka_publisher,
     kafka_rejection_sink,
     kafka_stream,
+    kafka_topic_reader,
 )
 from retail.infrastructure.metrics import MetricsServer, PrometheusMetrics, serve_metrics
 from retail.infrastructure.source_http.client import HttpSourceClient
@@ -82,6 +83,7 @@ def run(_: argparse.Namespace) -> int:
             tickets=kafka_stream(kafka, [TICKETS_TOPIC], TICKETS_GROUP),
             catalog=kafka_stream(kafka, [CATALOG_TOPIC], CATALOG_GROUP),
             publisher=kafka_publisher(kafka),
+            output=kafka_topic_reader(kafka),
             reference=ReferenceFeed(source),
             rejections=kafka_rejection_sink(kafka),
             metrics=metrics,
