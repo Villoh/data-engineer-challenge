@@ -14,7 +14,7 @@ import subprocess
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import ModuleType
@@ -33,6 +33,20 @@ retail_stream_last_step_timestamp_seconds 9.9e9
 # TYPE retail_stream_enriched_total counter
 retail_stream_enriched_total 42.0
 """
+
+
+def reconcile_report(settled_until: date, checked: int) -> str:
+    """What `make reconcile` prints (retail.application.reconcile.format_report), reduced to its shape."""
+    return (
+        "view lines: 10 (pos-a: 8)\n"
+        "topic lines: 8 (messages: 8, unreadable: 0)\n"
+        f"control totals checked for {checked} days\n\n"
+        f"== settled days (up to {settled_until})\n"
+        "lines, view against topic:\nno differences between the view and the topic\n"
+        "control totals, gold against source:\nno discrepancies between the totals\n\n"
+        f"== settling days (after {settled_until}): late lines are expected, not a failure\n"
+        "RESULT: OK\n"
+    )
 
 
 def load_script(name: str) -> ModuleType:
@@ -128,6 +142,7 @@ for f in "${failing[@]}"; do
   [[ -n "$f" && "$name $*" == "$f"* ]] && exit 1
 done
 if [[ "$name" == docker && "$*" == *exec* ]]; then cat "$E2E_STUB_METRICS"; fi
+if [[ "$name $*" == "make reconcile" ]]; then cat "$E2E_STUB_REPORT"; fi
 exit 0
 """
 
@@ -145,6 +160,8 @@ class Harness:
         self.log.write_text("")
         self.metrics = tmp / "metrics.txt"
         self.metrics.write_text(METRICS)
+        self.report = tmp / "report.txt"
+        self.report.write_text(reconcile_report(PERIOD[0] + timedelta(days=3), 9))
         self.manifest = tmp / "manifest.json"
         self.manifest.write_text(
             json.dumps({"period": {"start": PERIOD[0].isoformat(), "end": PERIOD[1].isoformat(), "days": 25}})
@@ -159,6 +176,7 @@ class Harness:
             "HOME": str(self.tmp),
             "E2E_STUB_LOG": str(self.log),
             "E2E_STUB_METRICS": str(self.metrics),
+            "E2E_STUB_REPORT": str(self.report),
             "E2E_MANIFEST": str(self.manifest),
             "E2E_KAFKA_ADDR": free_addr(),
             "E2E_RUN_ID": "4242",

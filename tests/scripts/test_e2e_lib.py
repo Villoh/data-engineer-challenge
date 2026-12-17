@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
+from retail.application.reconcile import ReconcileReport, format_report
+from retail.domain.reconcile import LineDiff
+from retail.entrypoints.cli import build_parser
 from tests.scripts.support import PERIOD, load_script
 
 lib = load_script("e2e_lib")
@@ -110,3 +113,52 @@ def test_a_stream_that_does_not_report_yet_has_not_caught_up():
 
 def test_the_margin_covers_the_sampling_interval_of_the_stream():
     assert lib.CAUGHT_UP_MARGIN_S > 5
+
+
+# --- how many days, and whether the reconcile proved anything ---
+
+
+def test_the_settle_days_are_the_ones_reconcile_uses_by_default():
+    assert lib.settle_days() == build_parser().parse_args(["reconcile"]).settle_days
+
+
+def test_the_default_run_is_three_days_longer_than_the_settle_window():
+    assert lib.default_days() == lib.settle_days() + 3
+
+
+def test_the_default_run_leaves_at_least_two_settled_days():
+    assert lib.expected_settled(lib.default_days(), lib.settle_days()) >= 2
+
+
+@pytest.mark.parametrize(
+    ("days", "settle", "settled"), [(9, 6, 4), (7, 6, 2), (6, 6, 1), (3, 6, 0), (1, 0, 1)]
+)
+def test_the_settled_days_a_run_will_have(days, settle, settled):
+    # day i is settled when i <= days - settle: the clock stands on day `days` after the last one
+    assert lib.expected_settled(days, settle) == settled
+
+
+def empty_report(settled_until: date, checked: int) -> ReconcileReport:
+    nothing = LineDiff((), (), ())
+    return ReconcileReport(10, 8, 8, 8, 0, checked, settled_until, nothing, nothing, (), ())
+
+
+def test_the_settled_days_are_read_from_the_real_report_format():
+    start = PERIOD[0]
+    text = format_report(empty_report(start + timedelta(days=3), 9))
+    assert lib.settled_days(text, start) == 4
+
+
+def test_settled_days_cannot_exceed_the_days_that_were_checked():
+    start = PERIOD[0]
+    assert lib.settled_days(format_report(empty_report(start + timedelta(days=30), 5)), start) == 5
+
+
+def test_a_settled_until_before_the_dataset_means_no_settled_day():
+    start = PERIOD[0]
+    assert lib.settled_days(format_report(empty_report(start - timedelta(days=2), 9)), start) == 0
+
+
+def test_a_report_in_another_shape_is_an_error_not_a_zero():
+    with pytest.raises(ValueError, match="report"):
+        lib.settled_days("RESULT: OK\n", PERIOD[0])

@@ -8,7 +8,16 @@ from datetime import timedelta
 
 import pytest
 
-from tests.scripts.support import PERIOD, ROOT, SECRET, Harness, fake_source, free_url
+from retail.entrypoints.cli import build_parser
+from tests.scripts.support import (
+    PERIOD,
+    ROOT,
+    SECRET,
+    Harness,
+    fake_source,
+    free_url,
+    reconcile_report,
+)
 
 
 @pytest.fixture
@@ -71,9 +80,13 @@ def test_dry_run_with_the_source_port_busy_still_prints_and_says_a_real_run_woul
     assert harness.calls() == []
 
 
-def test_the_default_number_of_days_is_three(harness):
+def test_the_default_number_of_days_leaves_settled_days_to_compare(harness):
+    # reconcile's own default: days that are not newer than as_of minus this are settled
+    settle = build_parser().parse_args(["reconcile"]).settle_days
     result = harness.run("--dry-run", E2E_SOURCE_URL=free_url())
-    assert result.stdout.count("make run-day") == 3
+
+    assert result.stdout.count("make run-day") == settle + 3
+    assert "smoke" not in result.stderr.lower()  # no warning: the default run is long enough
 
 
 def test_e2e_days_from_the_environment_and_the_flag_wins(harness):
@@ -89,9 +102,10 @@ def test_a_bad_number_of_days_is_a_usage_error(harness, days):
     assert "E2E_DAYS" in result.stderr or "--days" in result.stderr
 
 
-def test_few_days_warn_that_reconcile_will_treat_all_of_them_as_settling(harness):
+def test_a_short_smoke_run_warns_that_reconcile_will_have_nothing_settled_to_compare(harness):
     result = harness.run("--dry-run", "--days", "3", E2E_SOURCE_URL=free_url())
-    assert "settling" in (result.stdout + result.stderr).lower()
+    assert "settled" in (result.stderr).lower()
+    assert "smoke" in result.stderr.lower()
 
 
 def test_an_unknown_flag_is_a_usage_error(harness):
@@ -278,3 +292,50 @@ def test_cleanup_mode_still_refuses_a_prefix_that_is_not_a_ci_one(harness):
     result = harness.run("--cleanup", E2E_RUN_ID="x; drop")
     assert result.returncode == 2
     assert harness.calls() == []
+
+
+# --- a green reconcile that compared nothing is a failure ---
+
+
+def test_a_report_with_settled_days_passes(harness):
+    with fake_source() as source:
+        result = run_allowing_existing(harness, source, "--days", "9")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_reconcile_that_exits_zero_but_checked_no_settled_day_fails_with_code_4(harness):
+    # as_of is the day after the last loaded one; every day is newer than settled_until
+    harness.report.write_text(reconcile_report(PERIOD[0] - timedelta(days=1), 3))
+    with fake_source() as source:
+        result = run_allowing_existing(harness, source, "--days", "3")
+
+    assert result.returncode == 4
+    assert "proved nothing" in (result.stdout + result.stderr).lower()
+    assert "make stop" in harness.calls()  # cleanup still runs
+
+
+def test_a_report_that_checked_no_days_at_all_fails_with_code_4(harness):
+    harness.report.write_text(reconcile_report(PERIOD[0] + timedelta(days=5), 0))
+    with fake_source() as source:
+        assert run_allowing_existing(harness, source, "--days", "3").returncode == 4
+
+
+def test_a_report_the_script_cannot_read_fails_with_code_4(harness):
+    harness.report.write_text("RESULT: OK\n")
+    with fake_source() as source:
+        result = run_allowing_existing(harness, source, "--days", "3")
+    assert result.returncode == 4
+    assert "report" in (result.stdout + result.stderr).lower()
+
+
+def test_settled_days_are_counted_from_the_start_of_the_dataset_not_from_a_fixed_date(harness):
+    harness.report.write_text(reconcile_report(PERIOD[0], 3))  # exactly the first day is settled
+    with fake_source() as source:
+        assert run_allowing_existing(harness, source, "--days", "3").returncode == 0
+
+
+def test_a_failing_reconcile_keeps_its_own_exit_code_rather_than_4(harness):
+    harness.report.write_text(reconcile_report(PERIOD[0] - timedelta(days=1), 3))
+    with fake_source() as source:
+        result = run_allowing_existing(harness, source, "--days", "3", E2E_STUB_FAIL="make reconcile")
+    assert result.returncode not in (0, 4)
