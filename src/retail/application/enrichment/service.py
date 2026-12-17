@@ -100,6 +100,7 @@ class EnrichmentService:
         self._last_publish: datetime | None = None
         self._caught_up: tuple[datetime, bool] | None = None
         self._pending: Counter[RejectReason] = Counter()
+        self._waiting_logged = 0
         self._over_limit = 0
         self._latency_max_s = 0.0
 
@@ -130,10 +131,10 @@ class EnrichmentService:
             self._observe_latency()
         self._flush_rejections()
         self._record_cycle(published=self.published > before)
-        if self._unsettled or self._overflowed:
-            logger.info("unsettled lines=%d as_of=%s", len(self._unsettled), self._reference.as_of)
-            if waiting := self.waiting_for_product:
-                logger.warning("awaiting product in the catalog lines=%d", waiting)
+        # Only on a change: the periodic summary and the gauges carry the steady state.
+        if (waiting := self._pending[RejectReason.UNKNOWN_PRODUCT]) != self._waiting_logged:
+            logger.warning("awaiting product in the catalog lines=%d", waiting)
+            self._waiting_logged = waiting
         # The messages of lines that may still change stay uncommitted: a restart reads them again.
         # An untracked line (the set overflowed) holds every commit until a restart replays it.
         if not self._overflowed:
