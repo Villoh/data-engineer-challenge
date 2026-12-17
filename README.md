@@ -92,7 +92,7 @@ Lo que figuraba como "con más tiempo" está hecho:
 
 - **Topic de rechazos** `sales.rejected`: los rechazos definitivos del stream, sin datos personales, con clave idempotente. Lo pendiente por una dimensión tardía no se publica. [Detalle](docs/arquitectura.md).
 - **Métricas**: latencia de publicación (y líneas por encima de 60 s), cola pendiente y su edad, frescura del stream y de la API. `/metrics` en la API y, solo dentro del contenedor, en el stream.
-- **CI y extremo a extremo**: `.github/workflows/ci.yml` y `scripts/e2e.sh`, que levanta su propio origen, mueve el reloj, ejecuta `run-day` y `make reconcile`, y falla si no comparó ningún día asentado. Lo ejecuté de verdad: 9 días, `RESULT: OK`, 4 días asentados comparados. No lo he ejecutado en GitHub. [Guía](docs/ci-e2e.md).
+- **CI y extremo a extremo**: `.github/workflows/ci.yml` y `scripts/e2e.sh`, que levanta su propio origen, mueve el reloj, ejecuta `run-day` y `make reconcile`, y falla si no comparó ningún día asentado. Lo ejecuté de verdad: 9 días, `RESULT: OK`, 4 días asentados comparados. También en GitHub Actions (lanzado a mano, 10 min): 9 días, `RESULT: OK`, 4 días asentados, y los esquemas temporales borrados. [Guía](docs/ci-e2e.md).
 - **dbt incremental** (opt-in con `DBT_INCREMENTAL=1`): equivalencia demostrada contra Snowflake real, 96 comparaciones sin diferencias y 5 escenarios. Con 338.000 líneas es un 29 % **más lento** que la reconstrucción completa (21,3 s frente a 16,4 s, mediana de 3), así que no es el valor por defecto: sirve para escalar. [Diseño y prueba](docs/incrementalidad.md).
 - **Servidor MCP** en `:7000/mcp` (`make mcp`): las cuatro herramientas del enunciado más `list_stores`, con el mismo JSON que la API. [Guía](docs/mcp.md).
 - **Dashboard rediseñado**: tema claro y oscuro, accesibilidad verificada (axe sin violaciones en navegador real, contraste medido), movimiento que respeta `prefers-reduced-motion`. [Diseño](docs/dashboard-diseno.md).
@@ -100,7 +100,6 @@ Lo que figuraba como "con más tiempo" está hecho:
 ## Qué haría con más tiempo
 
 - Un recolector de métricas con alertas (latencia de publicación, cola pendiente).
-- Ejecutar el e2e semanal en GitHub y que publique su informe.
 - Incremental con ventana en un volumen donde compense, y modo multiproceso de las métricas de la API.
 - Probar el dashboard con un lector de pantalla real, y en Firefox y Safari.
 
