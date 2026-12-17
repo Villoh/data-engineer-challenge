@@ -10,6 +10,9 @@
   --duration-fast: 140ms;
   --duration-base: 220ms;
   --duration-slow: 420ms;
+
+  /* Layout: plot height shared by charts and their skeletons. */
+  --chart-height: 15rem;
 }
 
 :root[data-theme="light"] {

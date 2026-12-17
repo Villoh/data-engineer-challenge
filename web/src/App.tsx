@@ -30,7 +30,7 @@ function Dashboard({ lastBusinessDate }: { lastBusinessDate: string }) {
         }}
         rangeError={rangeError}
       />
-      <CountryPanel country={country} range={range} />
+      <CountryPanel country={country} range={range} lastBusinessDate={lastBusinessDate} />
       <StorePanel key={country} country={country} range={range} />
       <TopProductsPanel country={country} range={range} />
     </div>

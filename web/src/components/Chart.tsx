@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { gapSeries, noDataDates } from "../lib/series";
-import { Skeleton } from "./QueryBoundary";
+import type { Series } from "./Panel";
+import { ChartSkeleton } from "./QueryBoundary";
 
 const TrendChart = lazy(() => import("./TrendChart"));
 
@@ -10,11 +11,12 @@ interface Props<D extends { date: string; has_data: boolean }> {
   pick: (day: D) => number;
   format: (value: number) => string;
   kind: "area" | "bar";
+  series: Series;
 }
 
 export function Chart<D extends { date: string; has_data: boolean }>({ days, pick, ...rest }: Props<D>) {
   return (
-    <Suspense fallback={<Skeleton className="h-60" />}>
+    <Suspense fallback={<ChartSkeleton />}>
       <TrendChart {...rest} data={gapSeries(days, pick)} noData={noDataDates(days)} />
     </Suspense>
   );

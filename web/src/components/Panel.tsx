@@ -1,13 +1,27 @@
 import { useId, type ReactNode } from "react";
 
-export function Panel({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+interface PanelProps {
+  title: string;
+  // Context chips next to the title (outside the heading, so the region keeps its name).
+  meta?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+export function Panel({ title, meta, actions, children }: PanelProps) {
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="font-display text-2xl">
-          {title}
-        </h2>
+    <section
+      aria-labelledby={titleId}
+      className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6 lg:p-7"
+    >
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 id={titleId} className="font-display text-2xl leading-none sm:text-[2rem]">
+            {title}
+          </h2>
+          {meta}
+        </div>
         {actions}
       </div>
       {children}
@@ -15,12 +29,59 @@ export function Panel({ title, actions, children }: { title: string; actions?: R
   );
 }
 
-export function KpiCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+// The series a figure belongs to, drawn as the same mark the chart uses, so cards and charts read
+// together without relying on colour alone (a line for the area chart, a block for the bar chart).
+export type Series = "primary" | "secondary";
+
+export function SeriesMark({ series }: { series: Series }) {
+  return series === "primary" ? (
+    <span aria-hidden className="h-0.5 w-3.5 shrink-0 rounded-full bg-accent" />
+  ) : (
+    <span aria-hidden className="size-2.5 shrink-0 rounded-[2px] bg-series-2" />
+  );
+}
+
+export function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "accent" }) {
+  const colours = tone === "accent" ? "bg-accent-soft text-accent-ink" : "border border-line bg-sunken text-muted";
   return (
-    <div role="group" aria-label={label} className="min-w-0 rounded-xl border border-line bg-page/60 p-3 sm:p-4">
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+    <span className={`inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold tracking-wide ${colours}`}>
+      {children}
+    </span>
+  );
+}
+
+interface KpiCardProps {
+  label: string;
+  value: string;
+  hint?: string;
+  series?: Series;
+  // The headline figure: larger, with an accent rule.
+  featured?: boolean;
+  delta?: ReactNode;
+}
+
+export function KpiCard({ label, value, hint, series, featured, delta }: KpiCardProps) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`relative min-w-0 overflow-hidden rounded-lg border border-line bg-sunken p-4 sm:p-5 ${
+        featured ? "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-accent" : ""
+      }`}
+    >
+      <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted uppercase">
+        {series && <SeriesMark series={series} />}
+        {label}
+      </p>
+      <p
+        className={`mt-2.5 leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] ${
+          featured ? "text-[clamp(1.6rem,1.1rem+1.8vw,2.5rem)]" : "text-[clamp(1.25rem,0.95rem+1vw,1.75rem)]"
+        }`}
+      >
+        {value}
+      </p>
+      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+      {delta}
     </div>
   );
 }
@@ -28,18 +89,27 @@ export function KpiCard({ label, value, hint }: { label: string; value: string; 
 // Scrollable content must be reachable with the keyboard, so it is a focusable, named region.
 export function ScrollArea({ label, className, children }: { label: string; className: string; children: ReactNode }) {
   return (
-    <div role="region" aria-label={label} tabIndex={0} className={`rounded-xl border border-line ${className}`}>
+    <div role="region" aria-label={label} tabIndex={0} className={`rounded-lg border border-line ${className}`}>
       {children}
     </div>
   );
 }
 
 export const selectClass =
-  "min-h-11 rounded-md border border-border-strong bg-surface px-3 text-sm text-fg transition-colors duration-(--duration-fast) hover:border-fg";
+  "min-h-11 rounded-md border border-border-strong bg-surface px-3 text-sm font-medium text-fg transition-colors duration-(--duration-fast) hover:border-fg";
+
+const buttonBase =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-[background-color,border-color,color,transform] duration-(--duration-fast) ease-out active:scale-[0.98]";
+
+export const buttonClass = {
+  primary: `${buttonBase} bg-accent text-on-accent shadow-card hover:bg-accent-ink`,
+  secondary: `${buttonBase} border border-border-strong bg-surface text-fg hover:bg-sunken`,
+  danger: `${buttonBase} border border-current text-danger hover:bg-surface`,
+};
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+    <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold tracking-[0.04em] text-muted">
       {label}
       {children}
     </label>

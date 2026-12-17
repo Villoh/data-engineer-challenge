@@ -6,12 +6,15 @@ import {
   BarChart,
   CartesianGrid,
   ReferenceArea,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { formatCompact, formatShortDate } from "../lib/format";
+import { peak } from "../lib/series";
+import { SeriesMark, type Series } from "./Panel";
 
 export interface TrendChartProps {
   title: string;
@@ -19,9 +22,12 @@ export interface TrendChartProps {
   noData: string[];
   format: (value: number) => string;
   kind: "area" | "bar";
+  series: Series;
 }
 
+const COLOUR: Record<Series, string> = { primary: "var(--color-accent)", secondary: "var(--color-series-2)" };
 const axis = { tick: { fill: "var(--color-muted)", fontSize: 12 }, tickLine: false, axisLine: false } as const;
+const margin = { left: 0, right: 12, top: 24, bottom: 0 };
 
 // matchMedia is missing in jsdom, hence the optional call.
 const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -34,60 +40,123 @@ function shadedSpan(data: TrendChartProps["data"], date: string, kind: TrendChar
   return [data[Math.max(i - 1, 0)]!.date, data[Math.min(i + 1, data.length - 1)]!.date];
 }
 
-// Days without data are a gap (null value) inside a shaded band, the same cue for both kinds.
-// Dots keep a day with data visible when both of its neighbours are gaps.
+function HatchSwatch({ id }: { id: string }) {
+  return (
+    <svg aria-hidden width="14" height="10" className="shrink-0 rounded-[2px] border border-line">
+      <rect width="14" height="10" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+// Days without data are a gap (null value) inside a hatched band, the same cue for both kinds.
+// Dots keep a day with data visible when both of its neighbours are gaps; a real zero is drawn
+// as a thin stub so it does not read as a missing day.
 // Default export so Chart.tsx can lazy-load it: recharts stays out of the first bundle.
-export default function TrendChart({ title, data, noData, format, kind }: TrendChartProps) {
-  const titleId = useId();
-  const color = kind === "area" ? "var(--color-accent)" : "var(--color-series-2)";
+export default function TrendChart({ title, data, noData, format, kind, series }: TrendChartProps) {
+  const id = useId();
+  const [titleId, hatchId, fillId] = [`${id}title`, `${id}hatch`, `${id}fill`];
+  const colour = COLOUR[series];
+  const top = peak(data);
+
   const common = (
     <>
-      <CartesianGrid vertical={false} stroke="var(--color-line)" />
-      <XAxis dataKey="date" tickFormatter={formatShortDate} minTickGap={24} {...axis} />
-      <YAxis tickFormatter={formatCompact} width={48} {...axis} />
+      <defs>
+        <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="var(--color-sunken)" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="var(--color-border-strong)" strokeWidth="1.5" strokeOpacity="0.55" />
+        </pattern>
+        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={colour} stopOpacity={0.28} />
+          <stop offset="100%" stopColor={colour} stopOpacity={0.02} />
+        </linearGradient>
+      </defs>
+      <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="3 5" />
+      <XAxis dataKey="date" tickFormatter={formatShortDate} minTickGap={28} tickMargin={8} {...axis} />
+      <YAxis tickFormatter={formatCompact} width={44} {...axis} />
       {noData.map((date) => {
         const [x1, x2] = shadedSpan(data, date, kind);
-        return <ReferenceArea key={date} x1={x1} x2={x2} fill="var(--color-muted)" fillOpacity={0.14} ifOverflow="visible" />;
+        return <ReferenceArea key={date} x1={x1} x2={x2} fill={`url(#${hatchId})`} ifOverflow="visible" />;
       })}
       <Tooltip
-        formatter={(value) => format(Number(value))}
-        labelFormatter={(label) => formatShortDate(String(label))}
-        contentStyle={{ background: "var(--color-surface)", border: "1px solid var(--color-line)", borderRadius: 8 }}
-        itemStyle={{ color: "var(--color-fg)" }}
-        labelStyle={{ color: "var(--color-muted)" }}
-        cursor={{ stroke: "var(--color-line)", fill: "var(--color-line)", fillOpacity: 0.4 }}
+        cursor={kind === "bar" ? { fill: "var(--color-sunken)" } : { stroke: "var(--color-border-strong)", strokeDasharray: "3 3" }}
+        content={({ active, payload, label }) => {
+          if (!active || !payload?.length) return null;
+          const value = payload[0]?.value;
+          return (
+            <div className="rounded-md border border-line bg-surface px-3 py-2 text-sm shadow-raised">
+              <p className="text-xs text-muted">{formatShortDate(String(label))}</p>
+              <p className="mt-0.5 flex items-center gap-2 font-semibold">
+                <SeriesMark series={series} />
+                {typeof value === "number" ? format(value) : "No data"}
+              </p>
+            </div>
+          );
+        }}
       />
+      {top && (
+        <ReferenceDot
+          x={top.date}
+          y={top.value}
+          r={kind === "area" ? 4.5 : 0}
+          fill={colour}
+          stroke="var(--color-surface)"
+          strokeWidth={2}
+          label={{ value: formatCompact(top.value), position: "top", offset: 8, fill: "var(--color-fg)", fontSize: 12, fontWeight: 600 }}
+        />
+      )}
     </>
   );
 
   return (
-    <figure aria-labelledby={titleId}>
-      <figcaption className="mb-2 flex items-baseline justify-between gap-2 text-sm font-medium text-muted">
-        <span id={titleId}>{title}</span>
-        {noData.length > 0 && <span className="text-xs font-normal">Shaded: no data</span>}
-      </figcaption>
-      <ResponsiveContainer width="100%" height={220}>
-        {kind === "area" ? (
-          <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
-            {common}
-            <Area
-              dataKey="value"
-              name={title}
-              stroke={color}
-              strokeWidth={2}
-              fill={color}
-              fillOpacity={0.12}
-              dot={{ r: 2, fill: color, strokeWidth: 0 }}
-              isAnimationActive={animate}
-            />
-          </AreaChart>
-        ) : (
-          <BarChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
-            {common}
-            <Bar dataKey="value" name={title} fill={color} radius={[3, 3, 0, 0]} isAnimationActive={animate} />
-          </BarChart>
+    <figure aria-labelledby={titleId} className="min-w-0">
+      <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span id={titleId} className="flex items-center gap-2 text-sm font-semibold">
+          <SeriesMark series={series} />
+          {title}
+        </span>
+        {top && (
+          <span className="text-xs text-muted">
+            Peak <span className="font-semibold text-fg">{format(top.value)}</span> on {formatShortDate(top.date)}
+          </span>
         )}
-      </ResponsiveContainer>
+      </figcaption>
+      <div className="h-(--chart-height)">
+        <ResponsiveContainer width="100%" height="100%">
+          {kind === "area" ? (
+            <AreaChart data={data} margin={margin}>
+              {common}
+              <Area
+                dataKey="value"
+                name={title}
+                stroke={colour}
+                strokeWidth={2}
+                fill={`url(#${fillId})`}
+                dot={{ r: 1.5, fill: colour, strokeWidth: 0 }}
+                activeDot={{ r: 5, fill: colour, stroke: "var(--color-surface)", strokeWidth: 2 }}
+                isAnimationActive={animate}
+              />
+            </AreaChart>
+          ) : (
+            <BarChart data={data} margin={margin} barCategoryGap="22%">
+              {common}
+              <Bar
+                dataKey="value"
+                name={title}
+                fill={colour}
+                radius={[3, 3, 0, 0]}
+                minPointSize={(value) => (value === 0 ? 2 : 0)}
+                isAnimationActive={animate}
+              />
+            </BarChart>
+          )}
+        </ResponsiveContainer>
+      </div>
+      {noData.length > 0 && (
+        <p className="mt-2 flex items-center gap-2 text-xs text-muted">
+          <HatchSwatch id={hatchId} />
+          Hatched: no data
+        </p>
+      )}
     </figure>
   );
 }

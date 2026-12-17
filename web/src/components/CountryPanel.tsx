@@ -1,47 +1,117 @@
-import type { Country, DateRange } from "../api/client";
+import { useId } from "react";
+import type { Country, CountryDailyKpis, DateRange } from "../api/client";
 import { useCountryKpis } from "../api/hooks";
+import { isSettling, previousRange, rangeDays } from "../lib/dates";
 import { formatInt, formatMoney } from "../lib/format";
+import { change } from "../lib/series";
 import { Chart } from "./Chart";
 import { DailyTable } from "./DailyTable";
-import { KpiCard, Panel } from "./Panel";
-import { KpiSkeleton, QueryBoundary } from "./QueryBoundary";
+import { Delta } from "./Delta";
+import { Chip, KpiCard, Panel } from "./Panel";
+import { ChartSkeleton, KpiGridSkeleton, QueryBoundary, Skeleton, TableSkeleton } from "./QueryBoundary";
 
-export function CountryPanel({ country, range }: { country: Country; range: DateRange }) {
-  const query = useCountryKpis({ country, ...range });
+type Totals = CountryDailyKpis["totals"];
+
+const KPI_GRID = "grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:first-child]:col-span-2";
+const CHART_GRID = "grid gap-6 lg:grid-cols-2";
+
+function CountrySkeleton() {
   return (
-    <Panel title="Country KPIs">
+    <div className="space-y-6">
+      <KpiGridSkeleton cards={4} layout={KPI_GRID} />
+      <div className={CHART_GRID}>
+        <ChartSkeleton />
+        <ChartSkeleton />
+      </div>
+      <TableSkeleton rows={10} />
+      <Skeleton className="h-11 w-40" />
+    </div>
+  );
+}
+
+interface Props {
+  country: Country;
+  range: DateRange;
+  lastBusinessDate: string;
+}
+
+export function CountryPanel({ country, range, lastBusinessDate }: Props) {
+  const query = useCountryKpis({ country, ...range });
+  // Same endpoint, the period of the same length just before: no comparison if it has no data or fails.
+  const previous = useCountryKpis({ country, ...previousRange(range) });
+  const before = previous.data?.days.some((d) => d.has_data) ? previous.data.totals : null;
+  const provisional = isSettling(range, lastBusinessDate);
+  const noteId = useId();
+  const days = rangeDays(range);
+
+  const delta = (pick: (t: Totals) => number, totals: Totals, upIsGood = true) => {
+    const ratio = before ? change(pick(totals), pick(before)) : null;
+    if (ratio === null) return undefined;
+    return <Delta ratio={ratio} days={days} upIsGood={upIsGood} provisionalNoteId={provisional ? noteId : undefined} />;
+  };
+
+  return (
+    <Panel title="Country KPIs" meta={<Chip tone="accent">{country}</Chip>}>
       <QueryBoundary
         query={query}
         loadingLabel="Loading country KPIs"
-        skeleton={<KpiSkeleton />}
+        skeleton={<CountrySkeleton />}
         isEmpty={(kpis) => !kpis.days.some((d) => d.has_data)}
         emptyMessage="No data for this period"
       >
-        {({ days, totals }) => (
+        {({ days: daily, totals }) => (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <KpiCard label="Sales" value={formatMoney(totals.sales_net_eur, "EUR")} hint="Net, EUR" />
-              <KpiCard label="Returns" value={formatMoney(totals.returns_net_eur, "EUR")} hint="Net, EUR" />
-              <KpiCard label="Tickets" value={formatInt(totals.tickets)} />
-              <KpiCard label="Units" value={formatInt(totals.sales_units)} hint="Sold" />
+            <div className="space-y-3">
+              <div className={KPI_GRID}>
+                <KpiCard
+                  label="Sales"
+                  value={formatMoney(totals.sales_net_eur, "EUR")}
+                  hint="Net, EUR"
+                  series="primary"
+                  featured
+                  delta={delta((t) => t.sales_net_eur, totals)}
+                />
+                <KpiCard
+                  label="Returns"
+                  value={formatMoney(totals.returns_net_eur, "EUR")}
+                  hint="Net, EUR"
+                  series="secondary"
+                  delta={delta((t) => t.returns_net_eur, totals, false)}
+                />
+                <KpiCard label="Tickets" value={formatInt(totals.tickets)} delta={delta((t) => t.tickets, totals)} />
+                <KpiCard
+                  label="Units"
+                  value={formatInt(totals.sales_units)}
+                  hint="Sold"
+                  delta={delta((t) => t.sales_units, totals)}
+                />
+              </div>
+              {before && provisional && (
+                <p id={noteId} className="text-xs text-muted">
+                  Provisional: the last days are still settling. About 2% of sales lines arrive 1 to 5 days late, so
+                  the latest totals can still grow.
+                </p>
+              )}
             </div>
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className={CHART_GRID}>
               <Chart
                 title="Daily sales (EUR)"
                 kind="area"
-                days={days}
+                series="primary"
+                days={daily}
                 pick={(d) => d.sales_net_eur}
                 format={(v) => formatMoney(v, "EUR")}
               />
               <Chart
                 title="Daily returns (EUR)"
                 kind="bar"
-                days={days}
+                series="secondary"
+                days={daily}
                 pick={(d) => d.returns_net_eur}
                 format={(v) => formatMoney(v, "EUR")}
               />
             </div>
-            <DailyTable days={days} />
+            <DailyTable days={daily} />
           </div>
         )}
       </QueryBoundary>

@@ -41,6 +41,41 @@ export const MoonIcon = () => (
   </Icon>
 );
 
+export const AlertIcon = () => (
+  <Icon>
+    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+    <path d="M12 9v4M12 17h.01" />
+  </Icon>
+);
+
+export const RetryIcon = () => (
+  <Icon width="16" height="16">
+    <path d="M21 12a9 9 0 1 1-2.6-6.4L21 8" />
+    <path d="M21 3v5h-5" />
+  </Icon>
+);
+
+export const EmptyChartIcon = () => (
+  <Icon width="28" height="28" strokeWidth="1.5">
+    <path d="M3 3v18h18" />
+    <path d="M7 15h.01M11 15h.01M15 15h.01M19 15h.01" />
+  </Icon>
+);
+
+export const StoreIcon = () => (
+  <Icon width="28" height="28" strokeWidth="1.5">
+    <path d="M3 9 4.5 4h15L21 9M3 9v11h18V9M3 9h18" />
+    <path d="M9 20v-6h6v6" />
+  </Icon>
+);
+
+export const ClockIcon = () => (
+  <Icon width="28" height="28" strokeWidth="1.5">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+
 // Brand mark: a shopping bag whose front is a rising bar chart.
 export const LogoMark = () => (
   <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">

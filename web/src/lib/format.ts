@@ -15,3 +15,6 @@ export const formatShortDate = (date: string) => SHORT_DATE.format(new Date(date
 
 export const formatCompact = (value: number) =>
   new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+
+const CHANGE = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
+export const formatChange = (ratio: number) => CHANGE.format(ratio);
