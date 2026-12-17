@@ -104,7 +104,18 @@ export default function TrendChart({ title, data, noData, format, kind, series }
           fill={colour}
           stroke="var(--color-surface)"
           strokeWidth={2}
-          label={{ value: formatCompact(top.value), position: "top", offset: 8, fill: "var(--color-fg)", fontSize: 12, fontWeight: 600 }}
+          // A surface-coloured halo keeps the label legible over the gradient or a hatched band.
+          label={{
+            value: formatCompact(top.value),
+            position: "top",
+            offset: 8,
+            fill: "var(--color-fg)",
+            fontSize: 12,
+            fontWeight: 600,
+            stroke: "var(--color-surface)",
+            strokeWidth: 4,
+            paintOrder: "stroke",
+          }}
         />
       )}
     </>
