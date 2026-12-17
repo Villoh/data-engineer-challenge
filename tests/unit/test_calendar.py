@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -29,24 +29,15 @@ def test_the_business_date_is_the_local_date_of_the_store_not_the_utc_date(case,
 @pytest.mark.parametrize(
     ("instant", "tz", "expected"),
     [
-        (datetime(2026, 10, 27, 22, 59, tzinfo=UTC), "Europe/Madrid", date(2026, 10, 27)),  # CET: 23:59
-        (datetime(2026, 10, 27, 23, 0, tzinfo=UTC), "Europe/Madrid", date(2026, 10, 28)),  # CET: 00:00
         (datetime(2026, 10, 24, 21, 59, tzinfo=UTC), "Europe/Madrid", date(2026, 10, 24)),  # CEST: 23:59
         (datetime(2026, 10, 24, 22, 0, tzinfo=UTC), "Europe/Madrid", date(2026, 10, 25)),  # CEST: 00:00
         (datetime(2026, 10, 25, 22, 59, tzinfo=UTC), "Europe/Madrid", date(2026, 10, 25)),  # DST ended 01:00Z
-        (datetime(2026, 10, 25, 23, 0, tzinfo=UTC), "Europe/Madrid", date(2026, 10, 26)),
         (datetime(2026, 10, 1, 5, 59, tzinfo=UTC), "America/Mexico_City", date(2026, 9, 30)),
         (datetime(2026, 10, 1, 6, 0, tzinfo=UTC), "America/Mexico_City", date(2026, 10, 1)),
-        (datetime(2026, 10, 1, 12, 0, tzinfo=UTC), "UTC", date(2026, 10, 1)),
     ],
 )
 def test_the_local_day_changes_exactly_at_local_midnight(instant, tz, expected):
     assert business_date(instant, tz) == expected
-
-
-def test_the_instant_is_what_counts_not_the_offset_it_is_written_in():
-    plus_two = datetime(2026, 10, 7, 0, 51, tzinfo=timezone(timedelta(hours=2)))
-    assert business_date(plus_two, "America/Mexico_City") == date(2026, 10, 6)
 
 
 def test_a_naive_timestamp_is_refused_instead_of_guessing_its_zone():

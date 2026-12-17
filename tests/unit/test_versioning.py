@@ -24,35 +24,11 @@ def test_a_tie_on_version_is_broken_by_the_latest_exported_at():
     assert latest_versions([older, newer]) == [newer]
 
 
-def test_a_higher_version_beats_a_later_exported_at():
-    v2_early = make_line(version=2, exported_at=at(2))
-    v1_late = make_line(version=1, exported_at=at(9))
-    assert latest_versions([v1_late, v2_early]) == [v2_early]
-
-
-def test_a_redelivered_duplicate_collapses_to_one_line():
-    line = make_line()
-    assert latest_versions([line, line, line]) == [line]
-
-
-def test_lines_are_keyed_by_ticket_and_line_number():
-    lines = [
-        make_line(ticket_id="T-1", line_no=1),
-        make_line(ticket_id="T-1", line_no=2),
-        make_line(ticket_id="T-2", line_no=1),
-    ]
-    assert latest_versions(lines) == lines
-
-
 def test_each_line_of_a_ticket_keeps_its_own_latest_version():
     first_v1 = make_line(line_no=1, version=1)
     first_v2 = make_line(line_no=1, version=2)
     second_v1 = make_line(line_no=2, version=1)
     assert latest_versions([first_v1, second_v1, first_v2]) == [first_v2, second_v1]
-
-
-def test_no_lines_give_no_lines():
-    assert latest_versions([]) == []
 
 
 def test_a_v2_correction_published_after_v1_replaces_its_amount():

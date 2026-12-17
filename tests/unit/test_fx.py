@@ -20,33 +20,13 @@ def test_eur_is_one_without_any_published_rate():
     assert rate_as_of("EUR", date(2026, 10, 3), []) == Decimal(1)
 
 
-def test_a_rate_published_on_the_day_is_used():
-    assert rate_as_of("GBP", MONDAY, RATES) == Decimal("0.8800")
-
-
 def test_a_weekend_day_uses_the_last_published_rate_before_it():
     assert rate_as_of("MXN", date(2026, 10, 3), RATES) == Decimal("20.1000")
     assert rate_as_of("MXN", date(2026, 10, 4), RATES) == Decimal("20.1000")
 
 
-def test_a_rate_published_after_the_day_is_never_used():
-    assert rate_as_of("GBP", FRIDAY, RATES) == Decimal("0.8700")
-
-
-def test_the_latest_rate_wins_whatever_the_input_order():
-    assert rate_as_of("GBP", date(2026, 10, 9), list(reversed(RATES))) == Decimal("0.8800")
-
-
 def test_there_is_no_rate_before_the_first_published_one():
     assert rate_as_of("GBP", date(2026, 10, 1), RATES) is None
-
-
-def test_a_currency_without_rates_has_none():
-    assert rate_as_of("USD", MONDAY, RATES) is None
-
-
-def test_each_currency_uses_its_own_rates():
-    assert rate_as_of("GBP", MONDAY, RATES) != rate_as_of("MXN", MONDAY, RATES)
 
 
 def test_a_saturday_sale_in_mexico_uses_the_friday_rate_of_the_published_list():

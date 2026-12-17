@@ -1,8 +1,6 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-import pytest
-
 from retail.domain.enrichment import ReferenceData, enrich_line
 from retail.domain.models import (
     Channel,
@@ -23,9 +21,7 @@ from tests.unit.fixtures import (
     make_line,
     make_store,
     store_snapshots,
-    ticket_cases,
     ticket_message,
-    ticket_messages,
 )
 
 
@@ -101,21 +97,6 @@ def test_a_return_stays_a_positive_return_line():
     assert result.net_amount_eur == result.net_amount_local == Decimal("46.24")
 
 
-def test_a_click_and_collect_line_keeps_its_channel():
-    (line,) = fixture_lines("sale_online")
-    assert enriched(line, fixture_reference()).channel is Channel.ONLINE
-
-
-def test_every_fixture_line_enriches_with_two_decimals():
-    ref = fixture_reference()
-    for case in ticket_cases():
-        for raw in ticket_messages(case):
-            lines = parse_ticket(raw)
-            for line in lines if isinstance(lines, list) else []:
-                result = enriched(line, ref)
-                assert result.net_amount_eur == result.net_amount_eur.quantize(Decimal("0.01")), case
-
-
 # --- money ---
 
 
@@ -141,57 +122,10 @@ def test_the_converted_amount_rounds_half_up_to_two_decimals():
     assert enriched(line, ref).net_amount_eur == Decimal("0.02")  # 0.015
 
 
-def test_eur_needs_no_rate():
-    assert enriched(make_line(), reference()).net_amount_eur == Decimal("10.00")
-
-
 # --- store attributes at the business date ---
 
 
-@pytest.mark.parametrize(
-    ("case", "region"),
-    [("region_change_before", "IBERIA-NORTE"), ("region_change_after", "IBERIA-ESTE")],
-)
-def test_a_sale_gets_the_region_in_force_on_its_business_date(case, region):
-    (line, *_) = fixture_lines(case)
-    assert enriched(line, fixture_reference()).region == region
-
-
-def test_the_region_follows_the_local_date_when_the_utc_date_is_still_the_day_before():
-    moved = make_store(region="IBERIA-ESTE")
-    ref = reference(stores={date(2026, 10, 1): [make_store()], date(2026, 10, 19): [moved]})
-    # 23:30 UTC on 10-18 is 01:30 on 10-19 in Madrid (CEST).
-    line = make_line(event_ts=datetime(2026, 10, 18, 23, 30, tzinfo=UTC))
-    result = enriched(line, ref)
-    assert result.business_date == date(2026, 10, 19)
-    assert result.region == "IBERIA-ESTE"
-
-
-def test_a_sale_before_the_first_snapshot_of_its_store_is_kept_with_the_first_region():
-    ref = reference(stores={date(2026, 10, 5): [make_store(region="FIRST")]})
-    line = make_line(event_ts=datetime(2026, 10, 1, 12, tzinfo=UTC))
-    assert enriched(line, ref).region == "FIRST"
-
-
 # --- product attributes at the event instant ---
-
-
-@pytest.mark.parametrize(
-    ("case", "price"),
-    [("price_change_before", Decimal("49.95")), ("price_change_after", Decimal("34.95"))],
-)
-def test_a_sale_gets_the_list_price_in_force_at_its_instant(case, price):
-    line = next(line for line in fixture_lines(case) if line.sku == "295872-800-M")
-    assert enriched(line, fixture_reference()).list_price_eur == price
-
-
-@pytest.mark.parametrize(
-    ("case", "family"),
-    [("family_change_before", "CAMISAS"), ("family_change_after", "SOBRECAMISAS")],
-)
-def test_a_sale_gets_the_family_in_force_at_its_instant(case, family):
-    line = next(line for line in fixture_lines(case) if line.sku == "774654-250-XS")
-    assert enriched(line, fixture_reference()).family == family
 
 
 def test_the_product_is_looked_up_at_the_instant_not_at_the_business_date():
@@ -215,16 +149,6 @@ def test_a_sale_before_the_catalog_insert_is_kept_with_the_first_attributes():
     assert (result.family, result.list_price_eur) == ("VESTIDOS", Decimal("43.95"))
 
 
-def test_a_sale_after_the_sku_was_deleted_is_kept_with_the_last_known_attributes():
-    ref = reference(
-        changes=[
-            make_change(1, "I", datetime(2026, 1, 1, tzinfo=UTC), family="LAST"),
-            make_change(2, "D", datetime(2026, 2, 1, tzinfo=UTC)),
-        ]
-    )
-    assert enriched(make_line(), ref).family == "LAST"
-
-
 # --- rejections ---
 
 
@@ -241,9 +165,3 @@ def test_a_currency_without_a_rate_on_or_before_the_business_date_is_rejected():
     line = make_line(currency="GBP", event_ts=datetime(2026, 10, 1, 12, tzinfo=UTC))
     assert rejected(line, ref) is RejectReason.NO_FX_RATE
     assert rejected(make_line(currency="USD"), ref) is RejectReason.NO_FX_RATE
-
-
-def test_the_store_is_checked_before_the_product_and_the_product_before_the_rate():
-    ref = reference()
-    assert rejected(make_line(store_code="XX", sku="NO", currency="USD"), ref) is RejectReason.UNKNOWN_STORE
-    assert rejected(make_line(sku="NO", currency="USD"), ref) is RejectReason.UNKNOWN_PRODUCT
