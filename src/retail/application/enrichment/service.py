@@ -54,6 +54,9 @@ def _utcnow() -> datetime:
 # Reasons a line can wait for: reference data that may still arrive.
 _PENDING_REASONS = (RejectReason.UNKNOWN_PRODUCT, RejectReason.UNKNOWN_STORE, RejectReason.NO_FX_RATE)
 _CAUGHT_UP_EVERY_S = 5.0  # asking the broker for watermarks is a round trip: not on every cycle
+# Per-cycle costs (catalog watermark check, flush, commit) are amortized over this many tickets;
+# 2000 drained a 20-day backlog ~1.5x faster than 500, more gave nothing.
+_BATCH = 2000
 
 
 class EnrichmentService:
@@ -113,7 +116,7 @@ class EnrichmentService:
 
     def step(self) -> None:
         """One cycle. Offsets are committed after the flush, never past a line that may still change."""
-        messages = self._tickets.poll(timeout_s=self._poll_timeout_s)
+        messages = self._tickets.poll(_BATCH, timeout_s=self._poll_timeout_s)
         # Tickets first, catalog second: the source flushes a catalog event before any ticket that
         # needs it, so a ticket read now always finds its catalog events once the topic is drained.
         reference_moved = self._reference.refresh()
