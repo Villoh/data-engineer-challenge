@@ -85,7 +85,7 @@ unit_tests:
     given:
       - input: ref('stg_pos_a_parsed')
         rows:
-          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 10:00:00'}
+          - {ticket_id: 'T1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-02 09:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 08:00:00'}
           - {ticket_id: 'M1', line_no: 1, line_idx: 0, ticket_type: 'SALE', store_code: 'MX-MEX-002', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', channel: 'STORE', event_ts_utc: '2026-10-01 23:30:00', is_valid: true, is_latest: true, loaded_at: '2026-10-01 01:00:00'}
       - input: ref('stg_store_snapshots')
         rows:
@@ -202,7 +202,7 @@ unit_tests:
     given:
       - input: ref('stg_pos_b_parsed')
         rows:
-          - {source_file: 'f1.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 10:00:00'}
+          - {source_file: 'f1.csv', row_no: 1, ticket_id: 'B1', line_no: 1, store_code: 'ES-BCN-001', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-02 12:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-02 08:00:00'}
           - {source_file: 'f1.csv', row_no: 3, ticket_id: 'M1', line_no: 1, store_code: 'MX-MEX-002', sku: 'S-1', qty: 1, net_amount: 10, currency: 'EUR', local_datetime: '2026-10-01 20:00:00', is_valid: true, is_latest: true, loaded_at: '2026-10-01 01:00:00'}
       - input: ref('stg_store_snapshots')
         rows:
