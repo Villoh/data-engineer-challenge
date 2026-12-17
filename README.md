@@ -77,13 +77,6 @@ Medido con el dataset de desarrollo (42 días, 164k tickets, 152k filas del TPV 
 - Tests: 431 de Python (dominio, casos de uso, contrato OpenAPI y JSON Schema, arquitectura, fixtures), 117 del dashboard y 135 de dbt ejecutados contra Snowflake real (52 unitarios + 83 de datos).
 - Ejecutar el SQL en Snowflake de verdad encontró un fallo que ninguna prueba offline veía: `last_value … ignore nulls` sin ventana explícita abarca toda la partición y daba a cada día la última cotización.
 
-## Qué he dejado fuera
-
-- **Autenticación** de la API y del MCP, y despliegue en la nube.
-- **Un orquestador** (Airflow, Dagster): `run-day` lo lanza quien evalúa.
-- **Observabilidad con un recolector**: las métricas se exponen en formato Prometheus (`/metrics`) y en una línea de log, pero no hay Prometheus ni alertas.
-- **Incremental por defecto**: existe y está demostrado equivalente (ver abajo), pero con este volumen es más lento que reconstruir, así que es opcional.
-
 ## Límites conocidos
 
 - El stream guarda en memoria una entrada por línea vista (`_versions`) y como máximo 100.000 líneas "no asentadas"; marcados con `# shortcut:` en el código. Un SKU que nunca llegue al catálogo mantiene su línea pendiente y retiene el commit de offsets (el replay tras reinicio es más largo, no incorrecto).
