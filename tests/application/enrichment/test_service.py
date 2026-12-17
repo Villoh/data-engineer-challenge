@@ -263,7 +263,11 @@ def test_an_idle_stream_still_polls_every_consumer_on_every_cycle(bus):
     tickets = CountingPolls(bus.consumer([TICKETS], GROUP))
     catalog = CountingPolls(bus.consumer([CATALOG], CATALOG_GROUP))
     service = EnrichmentService(
-        tickets=tickets, catalog=catalog, publisher=bus, reference=ReferenceFeed(SpySource(), now=FakeTime())
+        tickets=tickets,
+        catalog=catalog,
+        publisher=bus,
+        output=bus,
+        reference=ReferenceFeed(SpySource(), now=FakeTime()),
     )
     service.start()
     tickets.polls = catalog.polls = 0
@@ -426,6 +430,7 @@ def test_a_ticket_published_while_the_stream_idles_is_enriched_within_the_latenc
         tickets=IdleWait(bus.consumer([TICKETS], GROUP), time),
         catalog=bus.consumer([CATALOG], CATALOG_GROUP),
         publisher=bus,
+        output=bus,
         reference=ReferenceFeed(source, now=time),
     )
     service.start()

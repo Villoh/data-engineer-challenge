@@ -108,6 +108,7 @@ def make_service(
         tickets=bus.consumer([TICKETS], GROUP),
         catalog=bus.consumer([CATALOG], CATALOG_GROUP),
         publisher=bus,
+        output=bus,
         reference=reference,
         **options,
     )

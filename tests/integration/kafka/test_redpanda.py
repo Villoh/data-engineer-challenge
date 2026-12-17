@@ -32,6 +32,7 @@ from retail.infrastructure.kafka import (
     kafka_publisher,
     kafka_rejection_sink,
     kafka_stream,
+    kafka_topic_reader,
 )
 from retail.ports.events import EventStream, Message
 from tests.application.enrichment.support import FakeTime, SpySource
@@ -147,6 +148,32 @@ def test_messages_that_were_not_committed_are_delivered_again(settings: KafkaSet
     assert _values(replayed) == _values(seen)
 
 
+# --- reading the output topic back at start ---
+
+
+def test_the_reader_returns_every_message_with_its_headers_in_partition_order(
+    settings: KafkaSettings, topic: str
+):
+    publisher = kafka_publisher(settings)
+    publisher.publish(topic, "key-0", b"v0 again", headers={"version": b"2"})
+    publisher.flush()
+
+    messages = list(kafka_topic_reader(settings).read_to_end(topic))
+
+    assert sorted(m.value for m in messages) == sorted(
+        [f"v{i}".encode() for i in range(MESSAGES)] + [b"v0 again"]
+    )
+    [again] = [m for m in messages if m.value == b"v0 again"]
+    assert again.headers == {"version": b"2"}
+    for partition in range(PARTITIONS):
+        offsets = [m.offset for m in messages if m.partition == partition]
+        assert offsets == sorted(offsets)
+
+
+def test_the_reader_returns_nothing_for_a_topic_that_does_not_exist(settings: KafkaSettings):
+    assert list(kafka_topic_reader(settings).read_to_end(f"it.missing.{uuid.uuid4().hex[:8]}")) == []
+
+
 # --- a stream that idles between clock moves ---
 
 
@@ -177,6 +204,7 @@ def test_an_idle_stream_outlives_the_max_poll_interval_of_every_consumer(setting
         tickets=short_lived(tickets, "idle"),
         catalog=short_lived(catalog, "idle-catalog"),
         publisher=publisher,
+        output=kafka_topic_reader(settings),
         reference=ReferenceFeed(SpySource(), now=FakeTime()),
         topic=enriched,
     )

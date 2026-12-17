@@ -1,13 +1,13 @@
-"""In-memory Kafka stand-in implementing EventStream and EventPublisher. Single partition per topic."""
+"""In-memory Kafka stand-in for EventStream, EventPublisher and TopicReader. One partition per topic."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
-from retail.ports.events import EventPublisher, EventStream, Message, PublishError
+from retail.ports.events import EventPublisher, EventStream, Message, PublishError, TopicReader
 
 
-class InMemoryBus(EventPublisher):
+class InMemoryBus(EventPublisher, TopicReader):
     def __init__(self) -> None:
         self._log: dict[str, list[Message]] = {}
         self._committed: dict[tuple[str, str], int] = {}
@@ -19,11 +19,15 @@ class InMemoryBus(EventPublisher):
         topic: str,
         key: str,
         value: bytes,
-        headers: dict[str, bytes] | None = None,
+        headers: Mapping[str, bytes] | None = None,
         timestamp_ms: int = 0,
     ) -> None:
         log = self._log.setdefault(topic, [])
-        log.append(Message(topic, 0, len(log), key.encode(), value, headers or {}, timestamp_ms))
+        log.append(Message(topic, 0, len(log), key.encode(), value, dict(headers or {}), timestamp_ms))
+
+    # TopicReader
+    def read_to_end(self, topic: str) -> Iterable[Message]:
+        return self.messages(topic)
 
     def flush(self, timeout_s: float = 30.0) -> None:
         if self.fail_flush:

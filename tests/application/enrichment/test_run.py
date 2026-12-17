@@ -52,7 +52,11 @@ def build(bus: InMemoryBus, stop: threading.Event | None = None):
     tickets = WatchedStream(bus.consumer([TICKETS], GROUP), stop)
     catalog = WatchedStream(bus.consumer([CATALOG], CATALOG_GROUP))
     service = EnrichmentService(
-        tickets=tickets, catalog=catalog, publisher=bus, reference=ReferenceFeed(SpySource(), now=FakeTime())
+        tickets=tickets,
+        catalog=catalog,
+        publisher=bus,
+        output=bus,
+        reference=ReferenceFeed(SpySource(), now=FakeTime()),
     )
     return service, tickets, catalog
 
