@@ -4,7 +4,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from retail.config import SnowflakeSettings
-from retail.infrastructure.snowflake.connection import connect, load_private_key_der
+from retail.infrastructure.snowflake.connection import connect
 
 PASSPHRASE = "correct horse"
 
@@ -39,34 +39,6 @@ def settings(key_path, passphrase=None, prefix=""):
     )
 
 
-def public_der(private_key):
-    return private_key.public_key().public_bytes(
-        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
-    )
-
-
-class TestPrivateKey:
-    def test_pem_without_passphrase_becomes_der_pkcs8(self, tmp_path, key):
-        der = load_private_key_der(write_pem(tmp_path / "k.p8", key), None)
-
-        assert public_der(serialization.load_der_private_key(der, password=None)) == public_der(key)
-
-    def test_encrypted_pem_with_passphrase(self, tmp_path, key):
-        der = load_private_key_der(write_pem(tmp_path / "k.p8", key, PASSPHRASE), PASSPHRASE)
-
-        assert public_der(serialization.load_der_private_key(der, password=None)) == public_der(key)
-
-    def test_wrong_passphrase_fails(self, tmp_path, key):
-        path = write_pem(tmp_path / "k.p8", key, PASSPHRASE)
-
-        with pytest.raises(ValueError):
-            load_private_key_der(path, "wrong")
-
-    def test_missing_file_fails_clearly(self, tmp_path):
-        with pytest.raises(FileNotFoundError):
-            load_private_key_der(str(tmp_path / "absent.p8"), None)
-
-
 class TestConnect:
     @pytest.fixture
     def captured(self, monkeypatch):
@@ -80,12 +52,11 @@ class TestConnect:
         assert connect(settings(path), schema="GOLD", query_tag="retail-api") == "conn"
 
         (kwargs,) = captured
-        assert public_der(
-            serialization.load_der_private_key(kwargs.pop("private_key"), password=None)
-        ) == public_der(key)
         assert kwargs == {
             "account": "acme-xy123",
             "user": "RETAIL",
+            "private_key_file": path,
+            "private_key_password": None,
             "role": "RETAIL_ROLE",
             "warehouse": "RETAIL_WH",
             "database": "RETAIL_DB",
@@ -113,11 +84,17 @@ class TestConnect:
         with pytest.raises(TypeError):
             connect(settings(write_pem(tmp_path / "k.p8", key)), "GOLD", "retail-api")
 
-    def test_passphrase_is_used(self, tmp_path, key, captured):
-        connect(
-            settings(write_pem(tmp_path / "k.p8", key, PASSPHRASE), passphrase=PASSPHRASE),
-            schema="GOLD",
-            query_tag="t",
-        )
+    def test_the_driver_reads_the_key_and_gets_the_passphrase(self, tmp_path, key, captured):
+        path = write_pem(tmp_path / "k.p8", key, PASSPHRASE)
 
-        assert "private_key" in captured[0]
+        connect(settings(path, passphrase=PASSPHRASE), schema="GOLD", query_tag="t")
+
+        assert captured[0]["private_key_file"] == path
+        assert captured[0]["private_key_password"] == PASSPHRASE
+
+    def test_the_key_is_never_read_or_converted_here(self, tmp_path, captured):
+        connect(settings(str(tmp_path / "absent.p8")), schema="GOLD", query_tag="t")
+
+        assert captured[0]["private_key_file"] == str(
+            tmp_path / "absent.p8"
+        )  # the driver reports a missing file
