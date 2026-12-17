@@ -53,6 +53,15 @@ describe("comparison with the previous period", () => {
     }
   });
 
+  // Screen readers read "-1.9%" as "dash 1.9 percent": the direction is spoken as a word instead.
+  it("reads the direction as a word", async () => {
+    previousPeriod(halved);
+    renderApp();
+    const sales = await screen.findByRole("group", { name: "Sales" });
+    await waitFor(() => expect(sales).toHaveTextContent("up 100%"));
+    expect(within(sales).getByText("+100%")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("shows no comparison when the previous period has no data", async () => {
     previousPeriod((kpis) => ({
       ...kpis,
