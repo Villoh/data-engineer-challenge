@@ -3,6 +3,8 @@
 import inspect
 
 import pytest
+from retail.infrastructure.metrics import PrometheusMetrics
+from retail.ports.metrics import Metrics, NoOpMetrics
 
 from retail.infrastructure.dbt import DbtTransformer
 from retail.infrastructure.kafka import KafkaEventPublisher, KafkaEventStream, KafkaRejectionSink
@@ -20,6 +22,8 @@ IMPLEMENTATIONS = [
     (KafkaEventStream, EventStream),
     (KafkaEventPublisher, EventPublisher),
     (KafkaRejectionSink, RejectionSink),
+    (PrometheusMetrics, Metrics),
+    (NoOpMetrics, Metrics),
     (HttpSourceClient, SourceClient),
     (SnowflakeWarehouse, WarehouseWriter),
     (SnowflakeSalesLines, SalesLineReader),

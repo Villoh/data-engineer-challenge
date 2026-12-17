@@ -19,6 +19,7 @@ def wiring(monkeypatch):
     monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", "broker:9092")
     monkeypatch.setenv("SOURCE_BASE_URL", "http://source")
     monkeypatch.delenv("RETAIL_IN_DOCKER", raising=False)
+    monkeypatch.setenv("METRICS_PORT", "0")  # never bind a real port in a unit test
     monkeypatch.setattr(stream, "check_broker", lambda settings: None)
     monkeypatch.setattr(stream, "HttpSourceClient", lambda settings: object())
     monkeypatch.setattr(stream, "kafka_stream", lambda settings, topics, group: object())

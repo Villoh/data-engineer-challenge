@@ -14,9 +14,16 @@ class InMemoryBus(EventPublisher):
         self.fail_flush = False
 
     # EventPublisher
-    def publish(self, topic: str, key: str, value: bytes, headers: dict[str, bytes] | None = None) -> None:
+    def publish(
+        self,
+        topic: str,
+        key: str,
+        value: bytes,
+        headers: dict[str, bytes] | None = None,
+        timestamp_ms: int = 0,
+    ) -> None:
         log = self._log.setdefault(topic, [])
-        log.append(Message(topic, 0, len(log), key.encode(), value, headers or {}))
+        log.append(Message(topic, 0, len(log), key.encode(), value, headers or {}, timestamp_ms))
 
     def flush(self, timeout_s: float = 30.0) -> None:
         if self.fail_flush:

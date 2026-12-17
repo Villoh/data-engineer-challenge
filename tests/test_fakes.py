@@ -2,10 +2,12 @@ from datetime import date
 
 import pytest
 
+from retail.ports import metrics as m
 from retail.ports.events import PublishError
 from retail.ports.rejections import RejectionSink
 from retail.ports.source import NotPublishedError
 from tests.fakes.bus import InMemoryBus
+from tests.fakes.metrics import InMemoryMetrics
 from tests.fakes.rejections import InMemoryRejectionSink
 from tests.fakes.source import FakeSource
 
@@ -78,3 +80,13 @@ def test_the_rejection_sink_fake_implements_the_port_and_records_what_is_publish
     sink.fail_publish = True
     with pytest.raises(PublishError):
         sink.publish("k", b"v")
+
+
+def test_the_metrics_fake_refuses_the_mistakes_the_real_adapter_refuses():
+    fake = InMemoryMetrics()
+    fake.inc(m.STREAM_REJECTED, reason="NOT_A_TICKET")
+    assert fake.counter_value(m.STREAM_REJECTED, reason="NOT_A_TICKET") == 1
+    with pytest.raises(ValueError):
+        fake.inc(m.STREAM_REJECTED, ticket_id="T-1")
+    with pytest.raises(ValueError):
+        fake.set_gauge(m.STREAM_ENRICHED, 1)

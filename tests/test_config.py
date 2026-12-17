@@ -1,6 +1,13 @@
 import pytest
 
-from retail.config import ConfigError, KafkaSettings, McpSettings, SnowflakeSettings, SourceSettings
+from retail.config import (
+    ConfigError,
+    KafkaSettings,
+    McpSettings,
+    MetricsSettings,
+    SnowflakeSettings,
+    SourceSettings,
+)
 
 SF_ENV = {
     "SNOWFLAKE_ACCOUNT": "org-acc",
@@ -87,3 +94,37 @@ def test_mcp_allowed_hosts_is_a_comma_list_without_blanks():
     env = {"MCP_ALLOWED_HOSTS": " mcp, grader.example ,,"}
 
     assert McpSettings.from_env(env).allowed_hosts == ("mcp", "grader.example")
+
+
+def test_metrics_settings_default_to_port_9100_and_a_summary_every_30_seconds():
+    settings = MetricsSettings.from_env({})
+    assert (settings.port, settings.summary_every_s) == (9100, 30.0)
+
+
+def test_metrics_settings_read_the_environment_and_treat_empty_as_unset():
+    env = {"METRICS_PORT": "9200", "METRICS_SUMMARY_INTERVAL_S": "5"}
+    assert MetricsSettings.from_env(env) == MetricsSettings(port=9200, summary_every_s=5.0)
+    assert MetricsSettings.from_env({"METRICS_PORT": "", "METRICS_SUMMARY_INTERVAL_S": ""}).port == 9100
+
+
+def test_a_zero_summary_interval_is_allowed_and_means_off():
+    assert MetricsSettings.from_env({"METRICS_SUMMARY_INTERVAL_S": "0"}).summary_every_s == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("METRICS_PORT", "abc"),
+        ("METRICS_PORT", "-1"),
+        ("METRICS_PORT", "70000"),
+        ("METRICS_SUMMARY_INTERVAL_S", "soon"),
+        ("METRICS_SUMMARY_INTERVAL_S", "-1"),
+    ],
+)
+def test_invalid_metrics_settings_name_the_variable(name, value):
+    with pytest.raises(ConfigError, match=name):
+        MetricsSettings.from_env({name: value})
+
+
+def test_port_zero_turns_the_metrics_server_off():
+    assert MetricsSettings.from_env({"METRICS_PORT": "0"}).port == 0

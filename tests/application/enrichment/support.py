@@ -118,8 +118,8 @@ def publish_catalog(bus: InMemoryBus, raws: list[str] | None = None) -> None:
         bus.publish(CATALOG, json.loads(raw)["sku"], raw.encode())
 
 
-def publish_ticket(bus: InMemoryBus, raw: str | bytes) -> None:
-    bus.publish(TICKETS, "store", raw.encode() if isinstance(raw, str) else raw)
+def publish_ticket(bus: InMemoryBus, raw: str | bytes, timestamp_ms: int = 0) -> None:
+    bus.publish(TICKETS, "store", raw.encode() if isinstance(raw, str) else raw, timestamp_ms=timestamp_ms)
 
 
 def ticket_with(case: str = "sale_float", *, sku: str | None = None, **top_level: object) -> str:
