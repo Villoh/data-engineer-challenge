@@ -100,7 +100,7 @@ Lo que figuraba como "con más tiempo" está hecho:
 ## Qué haría con más tiempo
 
 - Un recolector de métricas con alertas (latencia de publicación, cola pendiente).
-- Ejecutar el e2e nocturno en GitHub y que publique su informe.
+- Ejecutar el e2e semanal en GitHub y que publique su informe.
 - Incremental con ventana en un volumen donde compense, y modo multiproceso de las métricas de la API.
 - Probar el dashboard con un lector de pantalla real, y en Firefox y Safari.
 

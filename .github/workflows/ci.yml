@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "17 3 * * *" # nightly end-to-end run (the default branch only)
+    - cron: "17 3 * * 1" # weekly end-to-end run, Mondays (the default branch only)
 
 # Least privilege: nothing here writes to the repository.
 permissions:

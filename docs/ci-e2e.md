@@ -11,7 +11,7 @@ Permisos mínimos (`contents: read`) y acciones fijadas por etiqueta completa. N
 | `test` | push, PR, manual | `uv sync` con `uv.lock` congelado (`UV_FROZEN=1`: un lock desfasado falla) y `make dev-test`: pytest sin los marcadores `snowflake` y `kafka`, `lint-imports`, `ruff check` y `ruff format --check`. Python sale de `.python-version` |
 | `dbt-offline` | push, PR, manual | `pytest dbt/project_tests` (DDL y contrato del gold) y `dbt parse`, que compila todos los modelos y macros sin conectar; el perfil solo necesita que las variables existan |
 | `web` | push, PR, manual | En `node:22-alpine`, la misma imagen que `web/Dockerfile` (el repo no instala Node en el host): `npm ci`, `lint`, `typecheck`, `test` (vitest) y `build`; después construye la imagen de producción |
-| `e2e` | **solo** manual y programado (03:17 UTC, rama por defecto) | Ver abajo. Se salta con un aviso si no hay secretos de Snowflake (forks) |
+| `e2e` | **solo** manual y programado (lunes 03:17 UTC, rama por defecto) | Ver abajo. Se salta con un aviso si no hay secretos de Snowflake (forks) |
 
 Los jobs que no son `e2e` no corren con el evento programado.
 
@@ -23,7 +23,7 @@ Solo nombres; los valores van en *Settings → Secrets and variables → Actions
 
 La clave se escribe en `$RUNNER_TEMP/rsa_key.p8` con `umask 077` (modo 600), sin imprimirla, y se borra al final aunque el job falle. Los contenedores la reciben por el montaje de solo lectura de siempre.
 
-**Coste:** cada ejecución carga días de verdad en Snowflake (un warehouse X-SMALL unos minutos). Con el programado nocturno son créditos de cada noche; si la cuenta tiene un tope bajo, quita el `schedule` y deja solo `workflow_dispatch`.
+**Coste:** cada ejecución carga días de verdad en Snowflake (un warehouse X-SMALL unos minutos). Con el programado semanal son créditos cada lunes; si la cuenta tiene un tope bajo, quita el `schedule` y deja solo `workflow_dispatch`.
 
 ## Qué hace `scripts/e2e.sh`
 
