@@ -50,7 +50,8 @@ async page => {
 
     // 2. Chart transition: change the country, t = 0 when the new charts mount.
     const before = await page.evaluate(() => document.querySelector("[role=group][aria-label=Sales] .sr-only").textContent);
-    await page.getByRole("combobox", { name: "Country" }).selectOption("FR");
+    await page.getByRole("combobox", { name: "Country" }).click();
+    await page.getByRole("option", { name: "FR", exact: true }).click();
     const ok = await settle((b) => {
       const sales = document.querySelector("[role=group][aria-label=Sales] .sr-only");
       return sales && sales.textContent !== b && document.querySelectorAll("figure .recharts-surface").length >= 2;

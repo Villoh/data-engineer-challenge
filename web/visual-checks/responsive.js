@@ -13,9 +13,8 @@ async page => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce", forcedColors: "none", contrast: "no-preference" });
       await page.goto(BASE);
       await page.waitForSelector("text=Show all 28 days");
-      const store = page.getByRole("combobox", { name: "Store" });
-      await page.waitForFunction(() => document.querySelectorAll("optgroup").length > 0);
-      await store.selectOption(await store.evaluate((el) => el.querySelector("optgroup option").value));
+      await page.getByRole("combobox", { name: "Store" }).click();
+      await page.getByRole("listbox", { name: "Store" }).getByRole("option").first().click();
       await page.waitForSelector("text=Returns rate");
       await page.waitForTimeout(1000);
       const r = await page.evaluate(() => {

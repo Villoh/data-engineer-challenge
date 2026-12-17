@@ -13,13 +13,8 @@ async page => {
     await page.waitForSelector("[aria-busy='true']", { state: "detached", timeout: 15000 }).catch(() => {});
   };
   const pickStore = async () => {
-    const store = page.getByRole("combobox", { name: "Store" });
-    await page.waitForFunction(() => {
-      const s = [...document.querySelectorAll("select")].find((el) => el.options[0]?.text === "Select a store");
-      return s && s.options.length > 1;
-    });
-    const value = await store.evaluate((el) => el.options[1].value);
-    await store.selectOption(value);
+    await page.getByRole("combobox", { name: "Store" }).click();
+    await page.getByRole("listbox", { name: "Store" }).getByRole("option").first().click();
     await page.waitForSelector("text=Returns rate");
   };
 

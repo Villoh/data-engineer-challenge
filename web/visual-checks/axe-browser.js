@@ -7,13 +7,30 @@ async page => {
       await page.waitForSelector("text=Show all 28 days");
       await page.getByRole("button", { name: "Show all 28 days" }).click();
       for (const b of await page.getByRole("button", { name: "Show table" }).all()) await b.click();
-      const store = page.getByRole("combobox", { name: "Store" });
-      await page.waitForFunction(() => document.querySelectorAll("optgroup").length > 0);
-      const v = await store.evaluate((el) => el.querySelector("optgroup option").value);
-      await store.selectOption(v);
+      await page.getByRole("combobox", { name: "Store" }).click();
+      await page.getByRole("listbox", { name: "Store" }).getByRole("option").first().click();
       await page.waitForSelector("text=Returns rate");
       await page.getByRole("figure", { name: /Daily sales \((?!EUR)/ }).getByRole("button", { name: "Show table" }).click().catch(() => {});
       await page.waitForTimeout(1200);
+    } },
+    // The custom widgets, open (axe sees the listbox, its groups and the calendar dialog).
+    "country-listbox-open": { setup: async () => {}, ready: async () => {
+      await page.waitForSelector("text=Show all 28 days");
+      await page.getByRole("combobox", { name: "Country" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+    } },
+    "store-listbox-open": { setup: async () => {}, ready: async () => {
+      await page.waitForSelector("text=Show all 28 days");
+      await page.getByRole("combobox", { name: "Store" }).click();
+      await page.getByRole("listbox", { name: "Store" }).getByRole("group").first().waitFor();
+    } },
+    "datepicker-open": { setup: async () => {}, ready: async () => {
+      await page.waitForSelector("text=Show all 28 days");
+      await page.getByRole("button", { name: "Choose From date" }).click();
+      await page.keyboard.press("PageUp");
+      await page.waitForSelector('[role="gridcell"][aria-label*="no data"]', { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(400);
     } },
     "loading-panels": { setup: () => ctx.route(/\/api\/v1\/(kpis|products|stores)/, () => {}), ready: () => page.waitForTimeout(1500) },
     "loading-freshness": { setup: () => ctx.route(/\/api\/v1\//, () => {}), ready: () => page.waitForTimeout(1500) },
