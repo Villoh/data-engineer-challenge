@@ -10,10 +10,10 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from retail.ports.metrics import NoOpMetrics
 
 from retail.domain.models import RejectReason
 from retail.ports import metrics as m
+from retail.ports.metrics import NoOpMetrics
 from tests.application.enrichment.support import (
     SpySource,
     make_service,
