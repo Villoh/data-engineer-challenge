@@ -27,7 +27,7 @@ async page => {
     } },
     "datepicker-open": { setup: async () => {}, ready: async () => {
       await page.waitForSelector("text=Show all 28 days");
-      await page.getByRole("button", { name: "Choose From date" }).click();
+      await page.getByRole("button", { name: "Choose start date" }).click();
       await page.keyboard.press("PageUp");
       await page.waitForSelector('[role="gridcell"][aria-label*="no data"]', { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(400);
