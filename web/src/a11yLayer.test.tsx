@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import App from "./App";
+import { createQueryClient } from "./queryClient";
 import { countryKpis, FRESHNESS, problem } from "./test/handlers";
 import { server } from "./test/server";
 import { createWrapper } from "./test/wrapper";
@@ -11,9 +12,10 @@ function renderApp() {
   return render(<App />, { wrapper: createWrapper() });
 }
 
-// A client the test can drive, to simulate the periodic refresh without waiting 30 s.
+// The production client (same defaults as main.tsx, without retries), driven by the test to simulate
+// the periodic refresh without waiting 30 s.
 function renderWithClient() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient({ retry: false });
   render(
     <QueryClientProvider client={client}>
       <App />
@@ -90,6 +92,31 @@ describe("periodic refresh", () => {
     const client = renderWithClient();
     await screen.findByRole("region", { name: "Data freshness" });
     expect(client.getQueryCache().find({ queryKey: ["freshness"] })?.observers[0]?.options.refetchInterval).toBe(30_000);
+  });
+
+  // refetchIntervalInBackground defaults to false in react-query: no polling while the tab is hidden.
+  it("does not poll while the tab is hidden", async () => {
+    const client = renderWithClient();
+    await screen.findByRole("region", { name: "Data freshness" });
+    const options = client.getQueryCache().find({ queryKey: ["freshness"] })?.observers[0]?.options;
+    expect(options?.refetchIntervalInBackground).not.toBe(true);
+  });
+
+  it("checks the freshness once when the tab becomes visible again", async () => {
+    let calls = 0;
+    server.use(
+      http.get("*/v1/meta/freshness", () => {
+        calls += 1;
+        return HttpResponse.json(FRESHNESS);
+      }),
+    );
+    renderWithClient();
+    await screen.findByRole("region", { name: "Data freshness" });
+    const before = calls;
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(calls).toBe(before + 1));
+    focusManager.setFocused(undefined);
   });
 
   it("reloads the panels when a new load lands, and only then", async () => {
