@@ -74,3 +74,19 @@ services:
     ports: ["8080:80"]
     depends_on:
       api: { condition: service_healthy }
+
+  mcp:
+    build: { context: ., target: runtime }
+    image: retail-app
+    command: [mcp]
+    restart: unless-stopped
+    ports: ["7000:7000"]
+    # Extra host names (besides localhost, host.docker.internal and IPs) the Host check accepts.
+    environment: { <<: [*env, *snowflake], MCP_ALLOWED_HOSTS: }
+    volumes: *key-mount
+    extra_hosts: *hosts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
