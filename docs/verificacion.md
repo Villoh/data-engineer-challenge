@@ -20,7 +20,7 @@ Recuento con `uv run pytest --collect-only -q` en esta rama: **980 tests** se ej
 | dbt contra Snowflake | `dbt/` | 35 unitarios y 130 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
 | Dashboard | `web/src/` | 217 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
 
-La suma de los niveles que se ejecutan por defecto es 980; con los 15 de integración, 995. Los 217 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
+La suma de los niveles que se ejecutan por defecto es 980; con los 15 de integración, 995. Los 272 del dashboard (incluida la suite axe) se ejecutan con `npm test` en la imagen de Node, aparte.
 
 ```bash
 make test                                   # en contenedor: pytest -q && lint-imports
