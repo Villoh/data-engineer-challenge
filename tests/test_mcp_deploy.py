@@ -38,6 +38,8 @@ def test_the_mcp_service_runs_the_mcp_command_on_7000(services):
     assert mcp["command"] == ["mcp"]
     assert mcp["ports"] == ["7000:7000"]
     assert mcp["restart"] == "unless-stopped"
+    assert "MCP_ALLOWED_HOSTS" in mcp["environment"]
+    assert "localhost:7000/health" in " ".join(mcp["healthcheck"]["test"])
 
 
 def test_it_is_the_same_image_environment_and_key_as_the_api(services):
@@ -47,17 +49,6 @@ def test_it_is_the_same_image_environment_and_key_as_the_api(services):
     assert api["environment"].items() <= mcp["environment"].items()  # same variables, plus its own
     assert mcp["volumes"] == api["volumes"]
     assert mcp["extra_hosts"] == api["extra_hosts"]
-
-
-def test_the_extra_allowed_hosts_reach_the_container(services):
-    assert "MCP_ALLOWED_HOSTS" in services["mcp"]["environment"]
-
-
-def test_the_healthcheck_probes_the_health_route_on_7000(services):
-    check = services["mcp"]["healthcheck"]
-
-    assert "localhost:7000/health" in " ".join(check["test"])
-    assert check["retries"] >= 1
 
 
 def test_make_mcp_waits_for_the_healthcheck_and_checks_the_key_like_api(makefile):

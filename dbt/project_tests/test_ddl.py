@@ -8,8 +8,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
 CREATE = re.compile(r"CREATE TABLE IF NOT EXISTS (\w+)\s*\((.*?)\n\)\s*;", re.DOTALL | re.IGNORECASE)
 
@@ -110,15 +108,9 @@ def _tables(folder: str) -> dict[str, dict[str, str]]:
     return tables
 
 
-@pytest.mark.parametrize("table", BRONZE)
-def test_bronze_table_matches_the_contract(table: str) -> None:
-    columns = _tables("bronze")[table]
-    expected = {**BRONZE[table], "_LOADED_AT": "TIMESTAMP_NTZ"}
-    assert columns == expected
-
-
-def test_bronze_has_no_other_table() -> None:
-    assert set(_tables("bronze")) == set(BRONZE)
+def test_bronze_tables_match_the_contract() -> None:
+    expected = {table: {**columns, "_LOADED_AT": "TIMESTAMP_NTZ"} for table, columns in BRONZE.items()}
+    assert _tables("bronze") == expected
 
 
 def test_bronze_load_timestamp_defaults_to_now() -> None:
@@ -129,6 +121,4 @@ def test_bronze_load_timestamp_defaults_to_now() -> None:
 
 
 def test_gold_pipeline_runs_matches_the_contract() -> None:
-    columns = _tables("gold")["PIPELINE_RUNS"]
-    assert columns.keys() == PIPELINE_RUNS.keys()
-    assert columns == PIPELINE_RUNS
+    assert _tables("gold")["PIPELINE_RUNS"] == PIPELINE_RUNS

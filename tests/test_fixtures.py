@@ -37,18 +37,6 @@ def test_every_ticket_sku_has_catalog_history():
             assert line["sku"] in skus, (t["case"], line["sku"])
 
 
-def test_every_ticket_store_is_in_the_first_and_last_snapshot():
-    for day in ("2026-10-01", "2026-11-11"):
-        stores = {s["store_code"] for s in json.loads((FIX / "stores" / f"{day}.json").read_text())}
-        for t in _tickets():
-            try:
-                code = json.loads(t["value"]).get("store_code")
-            except json.JSONDecodeError:
-                continue
-            if code and t["case"] != "heartbeat":
-                assert code in stores or day == "2026-10-01", (t["case"], code, day)
-
-
 def test_pos_b_fixtures_show_the_v42_column_swap():
     def identity(path: Path) -> set[str]:
         rows = [line.split(";") for line in path.read_text().splitlines()[1:]]

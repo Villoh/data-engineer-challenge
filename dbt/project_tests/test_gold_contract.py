@@ -41,8 +41,7 @@ def test_v_sales_lines_is_a_view_with_the_contract_columns(models) -> None:
     assert list(node.columns) == [c.lower() for c in contract["objects"]["V_SALES_LINES"]]
 
 
-@pytest.mark.parametrize("name", GOLD_MD)
-def test_serving_object_matches_docs_gold_md(models, name) -> None:
-    materialized, columns = GOLD_MD[name]
-    assert models[name].config.materialized == materialized
-    assert list(models[name].columns) == columns.split()
+def test_serving_objects_match_docs_gold_md(models) -> None:
+    for name, (materialized, columns) in GOLD_MD.items():
+        assert models[name].config.materialized == materialized, name
+        assert list(models[name].columns) == columns.split(), name
