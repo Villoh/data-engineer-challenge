@@ -21,6 +21,12 @@
     outline-offset: 2px;
   }
 
+  /* Chrome focuses the date input's own picker button, which does not match :focus-visible. */
+  input[type="date"]:focus-within {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
   ::selection {
     background: var(--color-accent-soft);
     color: var(--color-fg);

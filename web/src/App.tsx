@@ -51,7 +51,7 @@ export default function App() {
           e.preventDefault();
           document.getElementById("main")?.focus();
         }}
-        className="sr-only z-50 rounded-md bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-raised focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-md bg-accent text-sm font-semibold text-on-accent shadow-raised focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3"
       >
         Skip to content
       </a>
