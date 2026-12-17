@@ -1,4 +1,4 @@
-import { defaultRange, previousRange, rangeDays, validateRange } from "./dates";
+import { defaultRange, isSettling, previousRange, rangeDays, validateRange } from "./dates";
 
 describe("defaultRange", () => {
   it("covers the 28 days ending at the last business date, both included", () => {
@@ -44,11 +44,38 @@ describe("previousRange", () => {
   it("handles a single day and month boundaries", () => {
     expect(previousRange({ from: "2026-03-01", to: "2026-03-01" })).toEqual({ from: "2026-02-28", to: "2026-02-28" });
   });
+
+  it("crosses a month boundary with a multi-day range", () => {
+    expect(previousRange({ from: "2026-03-01", to: "2026-03-10" })).toEqual({ from: "2026-02-19", to: "2026-02-28" });
+  });
+
+  it("crosses a year boundary", () => {
+    expect(previousRange({ from: "2026-01-01", to: "2026-01-10" })).toEqual({ from: "2025-12-22", to: "2025-12-31" });
+    expect(previousRange({ from: "2026-01-01", to: "2026-01-01" })).toEqual({ from: "2025-12-31", to: "2025-12-31" });
+  });
+
+  it("counts a leap day", () => {
+    expect(previousRange({ from: "2028-03-01", to: "2028-03-02" })).toEqual({ from: "2028-02-28", to: "2028-02-29" });
+  });
 });
 
 describe("rangeDays", () => {
   it("counts both ends", () => {
     expect(rangeDays({ from: "2026-11-03", to: "2026-11-30" })).toBe(28);
     expect(rangeDays({ from: "2026-11-03", to: "2026-11-03" })).toBe(1);
+  });
+});
+
+// About 2% of lines arrive 1-5 days late, so the last 6 days up to the data horizon are still settling.
+describe("isSettling", () => {
+  const last = "2026-11-30";
+
+  it("is true when the range ends inside the last 6 days", () => {
+    expect(isSettling({ from: "2026-11-01", to: "2026-11-30" }, last)).toBe(true);
+    expect(isSettling({ from: "2026-11-01", to: "2026-11-25" }, last)).toBe(true);
+  });
+
+  it("is false when the range ends before them", () => {
+    expect(isSettling({ from: "2026-11-01", to: "2026-11-24" }, last)).toBe(false);
   });
 });

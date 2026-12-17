@@ -75,6 +75,28 @@ describe("comparison with the previous period", () => {
   });
 });
 
+describe("provisional comparison", () => {
+  it("marks the change as provisional in words while the last days are settling", async () => {
+    previousPeriod(halved);
+    renderApp();
+    const sales = await screen.findByRole("group", { name: "Sales" });
+    await waitFor(() => expect(sales).toHaveTextContent("+100% vs previous 28 days"));
+    const mark = within(sales).getByText("Provisional");
+    const note = document.getElementById(mark.getAttribute("aria-describedby") ?? "");
+    expect(note).toHaveTextContent(/last days are still settling/i);
+    expect(note).toBeVisible();
+  });
+
+  it("is final once the range ends before the settling days", async () => {
+    previousPeriod(halved);
+    renderApp();
+    fireEvent.change(await screen.findByLabelText("To"), { target: { value: "2026-11-24" } });
+    const sales = await screen.findByRole("group", { name: "Sales" });
+    await waitFor(() => expect(sales).toHaveTextContent("+100% vs previous 22 days"));
+    expect(sales).not.toHaveTextContent("Provisional");
+  });
+});
+
 describe("daily table", () => {
   it("shows the first 10 days and expands to the whole range", async () => {
     const user = userEvent.setup();
