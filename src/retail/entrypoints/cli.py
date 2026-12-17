@@ -17,6 +17,7 @@ _MODULES = {
     "stream": "retail.entrypoints.stream",
     "reconcile": "retail.entrypoints.reconcile",
     "api": "retail.entrypoints.api",
+    "mcp": "retail.entrypoints.mcp",
 }
 
 
@@ -44,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--settle-days", type=int, default=6, help="days newer than as_of minus this are 'settling'"
     )
     sub.add_parser("api", help="serve the KPI API on :5000")
+    sub.add_parser("mcp", help="serve the KPIs as an MCP server on :7000/mcp")
     return parser
 
 
