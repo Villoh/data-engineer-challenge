@@ -27,10 +27,11 @@ export function ThemeSwitcher() {
             value={value}
             checked={preference === value}
             onChange={() => choose(value)}
+            // Named on the input itself: a hidden text in the label was read twice ("System radio, System").
+            aria-label={label}
             className="sr-only"
           />
           {icon}
-          <span className="sr-only">{label}</span>
         </label>
       ))}
     </fieldset>
