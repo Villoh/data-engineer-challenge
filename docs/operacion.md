@@ -137,6 +137,7 @@ INFO retail.application.ingest.pipeline run finished run_id=... kind=run-day fro
 
 | Línea | Significado |
 |---|---|
+| `restored published lines=N messages=N seconds=S` | Al arrancar: versión y valor de cada línea leídos de `sales.enriched` (ver [arquitectura.md](arquitectura.md)). Unos 2,5 s con el dataset de desarrollo |
 | `reference loaded as_of=D snapshots=N rates=N` | Tiendas y FX cargados; se repite al mover el reloj |
 | `summary enriched=... pending=... unsettled=... latency_max_s=... over_limit=... caught_up=...` | Resumen cada `METRICS_SUMMARY_INTERVAL_S` (30 s): totales, líneas que aún pueden cambiar y latencia |
 | `awaiting product in the catalog lines=N` (WARNING) | Ventas de un SKU cuyo alta de catálogo aún no ha llegado. Solo cuando N cambia; `lines=0` indica que se resolvieron |
@@ -147,7 +148,7 @@ Con el dataset de desarrollo, al publicarse todo el periodo se esperan 3 `NOT_A_
 
 Rendimiento medido sobre el kit con el stream en contenedor (reloj movido 20 días de golpe, 156.336 líneas): p50 12 s y p95 19 s desde el mensaje de entrada, frente a p50 132 s y p95 252 s antes de acortar la espera de `fetch` (`fetch.wait.max.ms` 100 ms, en `infrastructure/kafka/consumer.py`) y leer hasta 2.000 tickets por ciclo (`_BATCH` en `application/enrichment/service.py`); en el host, unas 7.500 líneas/s frente a ~650. Un día tras 6 min sin mover el reloj: p95 2 s. No son variables de entorno: son constantes con su porqué en el código.
 
-Tras un reinicio, las líneas que se releen (la cola no asentada) se publican otra vez y cuentan en `latency_max_s` y `over_limit` con su hora de entrada original: el proceso nuevo no sabe que ya se publicaron. Esos valores altos justo después de un reinicio no son líneas nuevas tardías.
+Tras un reinicio, las líneas que se releen (la cola no asentada) solo se vuelven a publicar si su valor cambió; las que sí cambian cuentan en `latency_max_s` y `over_limit` con su hora de entrada original. Tras un `kill -9`, la primera publicación llega a los ~12 s: lectura de `sales.enriched`, carga de tiendas y FX, catálogo, y el vencimiento de la sesión del consumidor muerto (`session.timeout.ms` 10 s, `heartbeat.interval.ms` 3 s, en `infrastructure/kafka/consumer.py`; el mínimo por defecto de Kafka y Redpanda es 6 s). Medido con tres `kill -9` (uno a mitad de ráfaga): el día siguiente sale con p95 13–18 s, el último mensaje de las 213.024 claves coincide con la versión más alta de `pos-a` y no hay ninguna republicación idéntica.
 
 ## Fallos frecuentes
 
