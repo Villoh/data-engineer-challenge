@@ -22,6 +22,11 @@ def consumer_config(settings: KafkaSettings, group: str) -> dict[str, Any]:
         # An uncached watermark query (caught_up) waits for the fetch in flight on the same connection:
         # with the default 500 ms long poll every cycle paid ~0.45 s per partition.
         "fetch.wait.max.ms": 100,
+        # After a kill -9 the dead member keeps its partitions until its session expires (45 s by default),
+        # too close to the 60 s publication limit. 10 s is above group.min.session.timeout.ms (6 s by
+        # default in Kafka and Redpanda) and leaves three heartbeats per session.
+        "session.timeout.ms": 10_000,
+        "heartbeat.interval.ms": 3_000,
     }
 
 
