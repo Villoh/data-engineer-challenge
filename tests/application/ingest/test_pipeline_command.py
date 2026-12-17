@@ -127,7 +127,7 @@ def test_the_default_wiring_deploys_with_only_the_snowflake_settings(world, monk
         "retail.infrastructure.snowflake.warehouse_writer.snowflake_warehouse",
         lambda settings: seen.append(settings) or world.warehouse,
     )
-    monkeypatch.setattr("retail.infrastructure.dbt.DbtTransformer", lambda: world.transformer)
+    monkeypatch.setattr("retail.infrastructure.dbt.DbtTransformer", lambda **options: world.transformer)
 
     assert run(parse("deploy")) == 0
 
