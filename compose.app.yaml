@@ -21,6 +21,8 @@ x-env: &env
   REJECTED_TOPIC:
   METRICS_PORT:
   METRICS_SUMMARY_INTERVAL_S:
+  DBT_FULL_REFRESH:
+  DBT_LOOKBACK_HOURS:
 
 x-snowflake: &snowflake
   SNOWFLAKE_PRIVATE_KEY_PATH: /run/secrets/rsa_key.p8
