@@ -1,5 +1,11 @@
 from retail.infrastructure.kafka.broker import BrokerUnavailableError, check_broker
-from retail.infrastructure.kafka.consumer import KafkaEventStream, consumer_config, kafka_stream
+from retail.infrastructure.kafka.consumer import (
+    KafkaEventStream,
+    KafkaTopicReader,
+    consumer_config,
+    kafka_stream,
+    kafka_topic_reader,
+)
 from retail.infrastructure.kafka.producer import KafkaEventPublisher, kafka_publisher, producer_config
 from retail.infrastructure.kafka.rejections import (
     KafkaRejectionSink,
@@ -14,6 +20,7 @@ __all__ = [
     "KafkaEventPublisher",
     "KafkaEventStream",
     "KafkaRejectionSink",
+    "KafkaTopicReader",
     "TopicError",
     "check_broker",
     "consumer_config",
@@ -21,6 +28,7 @@ __all__ = [
     "kafka_publisher",
     "kafka_rejection_sink",
     "kafka_stream",
+    "kafka_topic_reader",
     "producer_config",
     "rejection_producer_config",
 ]
