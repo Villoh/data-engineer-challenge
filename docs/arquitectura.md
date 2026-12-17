@@ -43,6 +43,9 @@ Solo hay puerto donde hay I/O externo y algún test necesita un doble. El resto 
 |---|---|---|
 | `EventStream` | `KafkaEventStream` | `InMemoryConsumer` |
 | `EventPublisher` | `KafkaEventPublisher` | `InMemoryBus` |
+| `TopicReader` | `KafkaTopicReader` | `InMemoryBus` |
+| `RejectionSink` | `KafkaRejectionSink` | `InMemoryRejectionSink` |
+| `Metrics` | `PrometheusMetrics` | `InMemoryMetrics` |
 | `SourceClient` | `HttpSourceClient` | `FakeSource` |
 | `WarehouseWriter` | `SnowflakeWarehouse` | `InMemoryWarehouse` |
 | `Transformer` | `DbtTransformer` | `RecordingTransformer` |
@@ -56,7 +59,7 @@ Un puerto y su adaptador, tal como están en el código:
 ```python
 class EventPublisher(ABC):
     @abstractmethod
-    def publish(self, topic: str, key: str, value: bytes) -> None: ...
+    def publish(self, topic: str, key: str, value: bytes, headers: Mapping[str, bytes] | None = None) -> None: ...
 ```
 
 `src/retail/infrastructure/kafka/producer.py`
@@ -190,7 +193,7 @@ Los grupos de consumo llevan el prefijo `KAFKA_GROUP_PREFIX`:
 
 **Qué reproduce un reinicio del stream.** Una línea "aún puede cambiar" si su día no está asentado (fecha del evento + 1 >= `as_of` del reloj) o si espera a que su SKU llegue al catálogo. En cada ciclo, después del `flush`, cada partición de `pos-a.tickets` se confirma hasta el primer mensaje con una línea así, y entera si no hay ninguna. Tras un reinicio (caída, `kill -9`, `SIGTERM` o `docker restart`) el grupo relee, por partición, desde esa línea hasta el final: en régimen normal, los tickets del último día o dos. Ninguna línea pendiente se pierde (at-least-once), y de lo releído solo se publica lo que cambió.
 
-**Dónde vive el estado de versiones.** Al confirmar por partición, la relectura ya no incluye todas las versiones de una línea: una corrección (v2) confirmada puede quedar antes del punto de commit y una reentrega de la v1 después. Por eso cada mensaje de `sales.enriched` lleva en cabeceras Kafka la `version` y el `exported_at` de su línea (el valor JSON y su esquema no cambian), y al arrancar el stream lee `sales.enriched` de principio a fin (offsets finales tomados al empezar), antes de tratar ningún ticket y sin publicar nada. Por clave guarda, del último mensaje, la versión y un resumen (*digest*) del valor. Con eso: una versión más antigua que la conocida se descarta; la misma versión se vuelve a calcular (pudo publicarse con datos de referencia que ya cambiaron) y solo se publica si el valor es distinto. Un mensaje sin cabeceras (de una versión anterior del código) cuenta como versión desconocida, más antigua que cualquiera; un topic vacío o inexistente no da estado. Una línea que nunca se publicó (pendiente) no tiene estado y la reconstruye la relectura. Coste medido con el dataset de desarrollo: unos 200.000 mensajes en 2,5 s (~80.000 mensajes/s) y del orden de 150 bytes de memoria por línea; crece con el topic y está marcado con `# shortcut:` en `application/enrichment/service.py` (siguiente paso: un topic de estado compactado por clave). Un consumidor muerto (`kill -9`) libera sus particiones al vencer `session.timeout.ms` (10 s); tras un reinicio la primera publicación llega a los ~12 s. Dos casos alargan la relectura: un SKU que nunca llega al catálogo fija su partición en esa línea (se ve en `retail_stream_pending_lines` y en el resumen), y si el conjunto de líneas no asentadas se llena (100.000) no se confirma nada hasta el siguiente reinicio.
+**Dónde vive el estado de versiones.** Al confirmar por partición, la relectura ya no incluye todas las versiones de una línea: una corrección (v2) confirmada puede quedar antes del punto de commit y una reentrega de la v1 después. Por eso cada mensaje de `sales.enriched` lleva en cabeceras Kafka la `version` y el `exported_at` de su línea (el valor JSON y su esquema no cambian), y al arrancar el stream lee `sales.enriched` de principio a fin (offsets finales tomados al empezar), antes de tratar ningún ticket y sin publicar nada. Por clave guarda, del último mensaje, la versión y un resumen (*digest*) del valor. Con eso: una versión más antigua que la conocida se descarta; la misma versión se vuelve a calcular (pudo publicarse con datos de referencia que ya cambiaron) y solo se publica si el valor es distinto. Un mensaje sin cabeceras (de una versión anterior del código) cuenta como versión desconocida, más antigua que cualquiera; un topic vacío o inexistente no da estado. Una línea que nunca se publicó (pendiente) no tiene estado y la reconstruye la relectura. Coste medido con el dataset de desarrollo: unos 200.000 mensajes en 2,5 s (~80.000 mensajes/s) y del orden de unos 400 bytes de memoria por línea (medido); crece con el topic y está marcado con `# shortcut:` en `application/enrichment/service.py` (siguiente paso: un topic de estado compactado por clave). Un consumidor muerto (`kill -9`) libera sus particiones al vencer `session.timeout.ms` (10 s); tras un reinicio la primera publicación llega a los ~12 s. Dos casos alargan la relectura: un SKU que nunca llega al catálogo fija su partición en esa línea (se ve en `retail_stream_pending_lines` y en el resumen), y si el conjunto de líneas no asentadas se llena (100.000) no se confirma nada hasta el siguiente reinicio.
 
 Todos los consumidores se consultan (`poll`) en cada ciclo, también el del catálogo cuando ya está al día: librdkafka expulsa del grupo a un consumidor que pasa más de `max.poll.interval.ms` (5 min) sin consultar, y el reloj del origen puede estar parado más tiempo.
 

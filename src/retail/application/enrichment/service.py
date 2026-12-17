@@ -117,7 +117,7 @@ class EnrichmentService:
         self._topic, self._poll_timeout_s, self._max_unsettled = topic, poll_timeout_s, max_unsettled
         # Per line: the highest version handled and a digest of the value last published. Rebuilt at start
         # from sales.enriched itself (its headers), because the commit no longer replays every version.
-        # shortcut: memory and start time grow with the topic (~150 bytes per line; the read costs seconds
+        # shortcut: memory and start time grow with the topic (~400 bytes per line, measured; the read costs seconds
         # for the dev dataset); move it to a compacted state topic keyed by line when that gets too big.
         self._versions: dict[LineKey, Version] = {}
         self._published_digest: dict[LineKey, bytes] = {}

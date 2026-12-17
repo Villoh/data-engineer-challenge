@@ -4,7 +4,7 @@ Cómo se comprueba que el resultado es correcto, cómo reproducirlo y qué núme
 
 ## Tests por nivel
 
-Recuento con `uv run pytest --collect-only -q` en esta rama: **438 tests** se ejecutan por defecto y 18 se omiten (los marcados `snowflake` o `kafka`). Pasan en unos 22 s en el host.
+Recuento con `uv run pytest --collect-only -q` en esta rama: **438 tests** se ejecutan por defecto y 18 se omiten (los marcados `snowflake`, `kafka` o `mcp_http`). Pasan en unos 22 s en el host.
 
 La suite es corta a propósito: cada test fija una regla del dominio, un caso sucio del dato, un contrato o un fallo real que se encontró con datos reales. No se cuenta por cantidad: la cobertura de líneas y ramas de `src/retail` es del 96,6 %, y la prueba fuerte es `make reconcile`, que compara la vista, el topic y los totales de control.
 
@@ -18,7 +18,8 @@ La suite es corta a propósito: cada test fija una regla del dominio, un caso su
 | Scripts | `tests/scripts/` | 23 | `scripts/e2e.sh` contra un origen falso y órdenes simuladas, y la prueba de equivalencia incremental | Nada |
 | dbt sin conexión | `dbt/project_tests/` | 15 | DDL contra bronze.md, `dbt parse`, prefijo de esquema, columnas de serving | Nada |
 | Integración Snowflake | `tests/integration/snowflake/` | 7 | Cargador, idempotencia, 50.000 filas, `dbt run` en un esquema propio con sufijo aleatorio | Credenciales `SNOWFLAKE_*` |
-| Integración Kafka | `tests/integration/kafka/` | 3 | Publicar, consumir, confirmar y reanudar contra un Redpanda desechable | Docker |
+| Integración Kafka | `tests/integration/kafka/` | 9 | Publicar, consumir, confirmar y reanudar contra un Redpanda desechable | Docker |
+| Integración MCP | `tests/integration/mcp/` | 2 | El servidor MCP en un puerto local, con un cliente real | — |
 | dbt contra Snowflake | `dbt/` | 52 unitarios y 83 de datos | Reglas de silver y gold con entradas simuladas; claves, relaciones, contabilidad y conciliación | Credenciales y bronze cargado |
 | Dashboard | `web/src/` | 117 | Cliente, hooks, estados, accesibilidad | Node (en la imagen) |
 
