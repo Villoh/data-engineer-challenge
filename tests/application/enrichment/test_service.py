@@ -370,6 +370,21 @@ def test_a_line_of_a_day_without_reference_data_yet_is_published_provisionally_a
     assert pending(bus) == 0
 
 
+def test_a_provisional_line_is_corrected_after_a_restart_even_though_its_version_is_restored(bus):
+    # Restoring state from the topic must not make the same version look handled: the line was published
+    # with the data of that day and has to be computed again once the reference data moved.
+    time, source = FakeTime(), SpySource(as_of=date(2026, 10, 19))
+    first = started(bus, source, time)
+    publish_ticket(bus, ticket_message("region_change_after"))
+    first.step()
+
+    source.as_of = date(2026, 10, 21)
+    restarted = started(bus, source, time)
+    restarted.step()
+
+    assert set(map(tuple, history(bus, "region").values())) == {("IBERIA-NORTE", "IBERIA-ESTE")}
+
+
 def test_a_store_not_in_any_snapshot_yet_waits_instead_of_being_rejected(bus):
     time = FakeTime()
     source = SpySource(as_of=date(2026, 10, 18), opened={"ES-BCN-001": date(2026, 10, 18)})
