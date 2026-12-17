@@ -19,7 +19,7 @@ export function Panel({ title, meta, actions, children }: PanelProps) {
     <PanelContext.Provider value={context}>
       <section
         aria-labelledby={titleId}
-        className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6 lg:p-7"
+        className="rounded-xl border border-line bg-surface p-3 shadow-card min-[24rem]:p-4 sm:p-6 lg:p-7"
       >
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

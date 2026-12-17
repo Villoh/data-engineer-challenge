@@ -10,7 +10,7 @@ const th = "whitespace-nowrap px-2 py-2.5 font-semibold sm:px-3";
 // Tickets and units are dropped on narrow screens so sales and returns stay visible without scrolling.
 const secondary = "hidden text-right sm:table-cell";
 const dateCell = "text-left font-medium";
-const td = "whitespace-nowrap px-2 py-2.5 sm:px-3";
+const td = "whitespace-nowrap px-1.5 py-2.5 min-[24rem]:px-2 sm:px-3";
 
 export function DailyTable({ days }: { days: CountryDay[] }) {
   const tableId = useId();
@@ -21,7 +21,7 @@ export function DailyTable({ days }: { days: CountryDay[] }) {
   return (
     <div className="space-y-3">
       <ScrollArea label="Daily KPIs, scrollable" className="overflow-x-auto">
-        <table id={tableId} className="w-full text-sm">
+        <table id={tableId} className="w-full text-xs min-[24rem]:text-sm">
           <caption className="sr-only">Daily KPIs</caption>
           <thead className="bg-sunken text-left text-xs tracking-wide text-muted uppercase">
             <tr className="border-b border-line">

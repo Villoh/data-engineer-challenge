@@ -62,7 +62,7 @@ export default function App() {
       >
         Skip to content
       </a>
-      <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-3 pt-6 pb-16 min-[24rem]:px-4 sm:px-6 sm:pt-10 lg:px-8 min-[110rem]:max-w-[100rem]">
         <header className="reveal flex flex-wrap items-center gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-center gap-4">
             <LogoMark />

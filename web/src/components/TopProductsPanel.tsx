@@ -8,7 +8,7 @@ import { QueryBoundary, TableSkeleton } from "./QueryBoundary";
 
 const LIMITS = [5, 10, 20, 50];
 const th = "whitespace-nowrap px-2 py-2.5 font-semibold sm:px-3";
-const cell = "px-2 py-2.5 sm:px-3";
+const cell = "px-1.5 py-2.5 min-[24rem]:px-2 sm:px-3";
 const td = `whitespace-nowrap ${cell}`;
 
 export function TopProductsPanel({ country, range }: { country: Country; range: DateRange }) {
@@ -39,7 +39,7 @@ export function TopProductsPanel({ country, range }: { country: Country; range: 
           const best = Math.max(...items.map((p) => p.sales_net_eur), 0);
           return (
             <ScrollArea label="Top products, scrollable" className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs min-[24rem]:text-sm">
                 <caption className="sr-only">Top products by sales</caption>
                 <thead className="bg-sunken text-left text-xs tracking-wide text-muted uppercase">
                   <tr className="border-b border-line">
