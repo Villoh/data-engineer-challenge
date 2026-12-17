@@ -83,7 +83,7 @@ def argv_of(**options) -> list[str]:
     return calls[0]
 
 
-def test_by_default_the_run_is_incremental_and_carries_the_lookback_as_a_dbt_var():
+def test_the_transformer_is_incremental_unless_told_otherwise_and_carries_the_lookback_as_a_dbt_var():
     argv = argv_of()
     assert "--full-refresh" not in argv
     assert json.loads(argv[argv.index("--vars") + 1]) == {"incremental_lookback_hours": 6}

@@ -163,7 +163,7 @@ def test_missing_configuration_exits_with_the_usage_code(world):
 
 @pytest.fixture
 def no_dbt_env(monkeypatch):
-    for name in ("DBT_FULL_REFRESH", "DBT_LOOKBACK_HOURS"):
+    for name in ("DBT_INCREMENTAL", "DBT_FULL_REFRESH", "DBT_LOOKBACK_HOURS"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -173,11 +173,17 @@ def test_deploy_rebuilds_everything_whatever_the_environment_says(no_dbt_env):
     assert wiring.deploy_transformer().full_refresh is True
 
 
-def test_run_day_and_backfill_are_incremental_by_default(no_dbt_env):
+def test_run_day_and_backfill_rebuild_everything_by_default(no_dbt_env):
+    assert _wiring_from_env().transformer().full_refresh is True
+
+
+def test_the_environment_opts_run_day_into_the_incremental_build(no_dbt_env, monkeypatch):
+    monkeypatch.setenv("DBT_INCREMENTAL", "1")
     assert _wiring_from_env().transformer().full_refresh is False
 
 
-def test_the_environment_can_force_a_full_rebuild_of_run_day(no_dbt_env, monkeypatch):
+def test_a_full_refresh_can_still_be_forced_when_incremental_is_on(no_dbt_env, monkeypatch):
+    monkeypatch.setenv("DBT_INCREMENTAL", "1")
     monkeypatch.setenv("DBT_FULL_REFRESH", "1")
     assert _wiring_from_env().transformer().full_refresh is True
 

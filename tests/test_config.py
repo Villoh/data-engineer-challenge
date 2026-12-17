@@ -134,9 +134,26 @@ def test_port_zero_turns_the_metrics_server_off():
 # --- how dbt builds silver and gold ---
 
 
-def test_dbt_settings_default_to_incremental_with_a_six_hour_lookback():
+def test_dbt_settings_default_to_a_full_rebuild_with_a_six_hour_lookback():
     settings = DbtSettings.from_env({})
-    assert (settings.full_refresh, settings.lookback_hours) == (False, 6)
+    assert (settings.incremental, settings.full_refresh, settings.lookback_hours) == (False, False, 6)
+    assert settings.rebuild_everything is True
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes"])
+def test_incremental_is_opted_into_by_the_environment(value):
+    settings = DbtSettings.from_env({"DBT_INCREMENTAL": value})
+    assert settings.incremental is True and settings.rebuild_everything is False
+
+
+def test_full_refresh_wins_over_incremental_for_a_one_off_rebuild():
+    settings = DbtSettings.from_env({"DBT_INCREMENTAL": "1", "DBT_FULL_REFRESH": "1"})
+    assert settings.rebuild_everything is True
+
+
+def test_an_unrecognised_incremental_value_is_an_error_not_a_silent_off():
+    with pytest.raises(ConfigError, match="DBT_INCREMENTAL"):
+        DbtSettings.from_env({"DBT_INCREMENTAL": "maybe"})
 
 
 @pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes"])
