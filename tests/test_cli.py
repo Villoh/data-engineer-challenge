@@ -40,3 +40,16 @@ def test_handler_receives_args_and_its_exit_code_is_returned():
 
     assert main(["stream"], handlers={"stream": handler}) == 0
     assert seen == {"cmd": "stream"}
+
+
+def test_mcp_subcommand_is_dispatched():
+    seen = []
+
+    assert main(["mcp"], handlers={"mcp": lambda args: seen.append(args.command) or 0}) == 0
+    assert seen == ["mcp"]
+
+
+def test_mcp_subcommand_resolves_to_its_entrypoint():
+    from retail.entrypoints import cli, mcp
+
+    assert cli._load_handler("mcp") is mcp.run
