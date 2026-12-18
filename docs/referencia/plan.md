@@ -49,7 +49,7 @@ Medidos sobre `source-system/data`. **El dataset de evaluación es otro**: ningu
 
 ## 2. Arquitectura
 
-> **Actualización.** Este apartado recoge el diseño inicial (hexagonal ligero). La estructura final es en capas, con puertos como clases abstractas que la infraestructura hereda: `entrypoints > application > ports > domain` e `infrastructure` (antes `adapters`). Está descrita en `AGENTS.md`; lo de aquí abajo queda como registro de la decisión original.
+> **Actualización.** Este apartado recoge el diseño inicial (hexagonal ligero). La estructura final sigue siendo hexagonal ligera, con puertos como clases abstractas que la infraestructura hereda de forma explícita: `entrypoints > application > ports > domain` e `infrastructure` (antes `adapters`). Está descrita en `AGENTS.md`; lo de aquí abajo queda como registro de la decisión original.
 
 ### 2.1 Vista general
 

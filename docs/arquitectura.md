@@ -2,9 +2,11 @@
 
 Cómo está organizado el código, qué regla de dependencias lo gobierna, cómo se hace cumplir y cómo se despliega en contenedores. Las decisiones de producto están en el [README](../README.md); el modelo de datos, en [modelo-de-datos.md](modelo-de-datos.md); cómo se ejecuta, en [operacion.md](operacion.md).
 
-`docs/referencia/plan.md` es el plan histórico: su texto hexagonal está superado por este documento y por [`AGENTS.md`](../AGENTS.md).
+`docs/referencia/plan.md` es el plan histórico: describe el diseño inicial; la estructura final, con puertos como clases abstractas, está en este documento y en [`AGENTS.md`](../AGENTS.md).
 
-## Capas
+## Estructura: hexagonal ligera
+
+El dominio y los casos de uso dependen solo de puertos abstractos; la infraestructura (Snowflake, Kafka, HTTP, dbt) los implementa y queda fuera de la cadena de dependencias. Dentro de ella, `entrypoints`, `application`, `ports` y `domain` forman niveles ordenados que solo miran hacia dentro.
 
 ```mermaid
 flowchart TB

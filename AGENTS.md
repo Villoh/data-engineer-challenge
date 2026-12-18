@@ -17,7 +17,7 @@ Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, s
 - Everything runs in Docker except `make dev-*`. Anything needing Node or other runtimes is encapsulated in an image.
 - **Only the lead pushes**, and only `main` to `origin` (`Villoh/data-engineer-challenge`, private). Other agents never run `git push`, never change remotes, never push their `feat/*` branches. Never force-push.
 
-## Architecture (layered, with explicit interfaces)
+## Architecture (light hexagonal: ports and adapters, with explicit interfaces)
 
 ```
 src/retail/

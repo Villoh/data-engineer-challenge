@@ -25,7 +25,7 @@ Contratos entre módulos y registro del diseño. Se escribieron durante el desar
 | [referencia/bronze.md](referencia/bronze.md) | Tablas de bronze, claves, columnas y reglas de PII | Quien lee el DDL o los cargadores |
 | [referencia/gold.md](referencia/gold.md) | Objetos de serving que lee la API | Quien toca la API o gold |
 | [referencia/dbt.md](referencia/dbt.md) | Proyecto dbt: modelos, orden de ejecución, lo comprobado en Snowflake y lo pendiente | Quien ejecuta dbt a mano |
-| [referencia/plan.md](referencia/plan.md) | Plan histórico y reparto de tareas. Su texto hexagonal está superado por [arquitectura.md](arquitectura.md) | Quien quiera saber cómo evolucionó el diseño |
+| [referencia/plan.md](referencia/plan.md) | Plan histórico y reparto de tareas. La estructura final está en [arquitectura.md](arquitectura.md) | Quien quiera saber cómo evolucionó el diseño |
 
 ## Enunciado
 
