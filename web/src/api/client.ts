@@ -44,6 +44,9 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 async function get<T>(path: string, query: Record<string, string | number> = {}): Promise<T> {
+  // Static build (GitHub Pages): no API, the browser answers. The constant is replaced at build time, so
+  // the nginx image does not carry the demo module.
+  if (import.meta.env.VITE_DEMO === "1") return (await import("./demo")).demoGet<T>(path, query);
   const url = new URL(`${API_BASE_URL}${path}`, window.location.origin);
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, String(value));
   const response = await fetch(url);
