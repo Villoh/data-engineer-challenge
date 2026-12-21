@@ -15,7 +15,7 @@ Retail Sales Lakehouse: HTTP + Kafka sources -> Snowflake (bronze/silver/gold, s
 - Configuration comes **only from environment variables**, read in one place: `src/retail/config.py`. Nobody else touches `os.environ`.
 - Secrets (`.env`, `secrets/`, keys) are never committed, logged or baked into images. PII (emails, loyalty ids) is never loaded into Snowflake.
 - Everything runs in Docker except `make dev-*`. Anything needing Node or other runtimes is encapsulated in an image.
-- **Only the lead pushes**, and only `main` to `origin` (`Villoh/data-engineer-challenge`, private). Other agents never run `git push`, never change remotes, never push their `feat/*` branches. Never force-push.
+- **Only the lead pushes**, and only `main` to `origin` (`Villoh/data-engineer-challenge-ams`, private). Other agents never run `git push`, never change remotes, never push their `feat/*` branches. Never force-push.
 
 ## Architecture (light hexagonal: ports and adapters, with explicit interfaces)
 

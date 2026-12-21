@@ -248,7 +248,7 @@ Formato de mensaje (una línea; si hay detalle, a `/tmp/de-coord/<agente>.md` y 
 
 - **Un cambio, un commit**, Conventional Commits en inglés (ver `AGENTS.md`), con trailers `Task:` y `Agent:` para trazabilidad (`git log --grep`, `git log --format=%(trailers)`).
 - Antes de avisar `DONE`: `git rebase main`, `make test` en verde, `lint-imports` en verde.
-- El `lead` integra con `git merge --ff-only` (historial lineal) y es el único que hace `git push origin main` al repo privado `Villoh/data-engineer-challenge`. Las ramas `feat/*` y los worktrees son solo locales.
+- El `lead` integra con `git merge --ff-only` (historial lineal) y es el único que hace `git push origin main` al repo privado `Villoh/data-engineer-challenge-ams`. Las ramas `feat/*` y los worktrees son solo locales.
 
 ## 9. Fases y tareas
 
